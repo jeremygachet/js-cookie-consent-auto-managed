@@ -6,7 +6,7 @@ const found: Found[] = [
   { name: "_ga", kind: "cookie" },
   { name: "_ga_X1", kind: "cookie" },
   { name: "mystery", kind: "local" },
-  { name: "consentinel", kind: "cookie" },
+  { name: "cookie-consent", kind: "cookie" },
 ];
 const file = { registry: [{ name: "sid", category: "necessary" as const }] };
 

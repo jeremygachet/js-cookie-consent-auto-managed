@@ -1,15 +1,30 @@
 import type { Consent, ConsentCategory, ConsentState, Entry, Lang } from "../core/types.js";
 import { css } from "./styles.js";
-import { texts as builtIn, type Texts } from "./texts.js";
+import { type Template, templateCss } from "./templates.js";
+import { resolveLang, texts as builtIn, type Texts } from "./texts.js";
 
+/** Options of the built-in interface. */
 export interface BannerOptions {
+  /** Look and animation. Default: `"card"`. */
+  template?: Template;
+  /** Default: the language of `<html lang>`, then English. */
   lang?: Lang;
+  /** Replaces some of the built-in texts. */
   texts?: Partial<Texts>;
+  /** Address of your privacy or cookie policy. */
   privacyUrl?: string;
+  /**
+   * Shows a permanent button that reopens the choices. Default: `true`, because withdrawing must stay as easy as
+   * accepting. Turn it off if each page has an element with `data-consent-open`.
+   */
   floatingButton?: boolean;
+  /** CSS added after the template, for what the variables do not cover. */
+  css?: string;
 }
 
+/** Handle of a mounted interface. */
 export interface Banner {
+  /** Removes the interface and its listeners. */
   destroy(): void;
 }
 
@@ -39,20 +54,26 @@ function rows(entries: readonly Entry[]): Entry[] {
   );
 }
 
+/**
+ * Adds the banner and the preferences panel to the page, in a shadow root the styles of the site cannot break.
+ *
+ * Refusing and accepting use the same class on purpose: no template or variable can make one stand out.
+ */
 export function mountBanner(consent: Consent, options: BannerOptions = {}): Banner {
   if (typeof document === "undefined") return { destroy() {} };
   const existing = mounted.get(consent);
   if (existing) return existing;
 
-  const lang: Lang = options.lang ?? (document.documentElement.lang.toLowerCase().startsWith("fr") ? "fr" : "en");
+  const lang = resolveLang(options.lang);
+  const { template = "card", floatingButton = true } = options;
   const t: Texts = { ...builtIn[lang], ...options.texts };
-  const local = (value: Entry["purpose"]) => (typeof value === "string" ? value : (value?.[lang] ?? ""));
+  const local = (value: Entry["purpose"]) => (typeof value === "string" ? value : (value?.[lang] ?? value?.en ?? ""));
 
-  const host = h("div", { "data-consentinel-host": "" });
+  const host = h("div", { "data-consent-host": "", "data-template": template, lang });
   const shadow = host.attachShadow({ mode: "open" });
   try {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(css);
+    sheet.replaceSync(css + templateCss + (options.css ?? ""));
     shadow.adoptedStyleSheets = [sheet];
   } catch {
     /* no constructable stylesheets: unstyled, still usable */
@@ -64,7 +85,7 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
     return b;
   };
 
-  const message = h("p", {}, t.message, " ");
+  const message = h("p", { part: "message" }, t.message, " ");
   if (options.privacyUrl) message.append(h("a", { href: options.privacyUrl, part: "privacy-link" }, t.privacy));
   // The purposes asked for are stated on the first layer, before any choice.
   const purposes = h("ul", { part: "purposes", class: "purposes" });
@@ -113,6 +134,14 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
     purposes.replaceChildren(...categories.map((c) => h("li", {}, h("strong", {}, t[c]), lang === "fr" ? "\u00a0: " : ": ", t[`${c}Help`])));
   }
 
+  /** What the visitor reads about an entry. An entry the site declares without a vendor is its own. */
+  const cells = (e: Entry): [label: string, value: string][] => [
+    [t.name, e.name],
+    [t.vendor, e.vendor ?? (e.source === "declared" ? t.thisSite : "")],
+    [t.purpose, local(e.purpose)],
+    [t.duration, local(e.duration)],
+  ];
+
   let rendered = "";
   function renderList(state: ConsentState): void {
     const all = rows(state.entries);
@@ -134,12 +163,13 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
       } else if (category !== "unclassified") head.append(h("span", {}, t.alwaysActive));
       const table = h(
         "table",
-        { "aria-labelledby": `h-${category}` },
+        // The roles survive the block layout of narrow screens.
+        { role: "table", "aria-labelledby": `h-${category}` },
         h("thead", {}, h("tr", {}, ...[t.name, t.vendor, t.purpose, t.duration].map((label) => h("th", { scope: "col" }, label)))),
         h(
           "tbody",
           {},
-          ...entries.map((e) => h("tr", {}, ...[e.name, e.vendor ?? "", local(e.purpose), local(e.duration)].map((v) => h("td", {}, v)))),
+          ...entries.map((e) => h("tr", { role: "row" }, ...cells(e).map(([label, value]) => h("td", { role: "cell", "data-label": label }, value)))),
         ),
       );
       list.append(h("section", { class: "category", part: "category" }, head, h("p", { id: `d-${category}` }, t[`${category}Help`]), table));
@@ -156,7 +186,7 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
       rendered = "";
     }
     banner.hidden = !state.needsPrompt || state.open;
-    floating.hidden = !options.floatingButton || state.needsPrompt || state.open;
+    floating.hidden = !floatingButton || state.needsPrompt || state.open;
     backdrop.hidden = !state.open;
     renderPurposes(state);
     if (state.open) renderList(state);
@@ -188,7 +218,7 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
   }
 
   function onClick(event: MouseEvent): void {
-    const trigger = event.target instanceof Element && event.target.closest("[data-consentinel-open]");
+    const trigger = event.target instanceof Element && event.target.closest("[data-consent-open]");
     if (!trigger) return;
     event.preventDefault();
     (trigger as HTMLElement).focus();

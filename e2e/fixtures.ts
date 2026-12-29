@@ -22,8 +22,8 @@ window.natives = {
   setAttribute: Element.prototype.setAttribute,
   cookieStoreSet: cookieStore.set,
 };
-window.consent = Consentinel.createConsent({ registry: ${registry} }).start();
-addEventListener("DOMContentLoaded", () => Consentinel.mountBanner(window.consent, { privacyUrl: "/privacy", floatingButton: true }));
+window.consent = CookieConsent.createConsent({ registry: ${registry} }).start();
+addEventListener("DOMContentLoaded", () => CookieConsent.mountBanner(window.consent, { privacyUrl: "/privacy", floatingButton: true }));
 `;
 
 const thirdParty = `
@@ -57,8 +57,8 @@ export async function startFixture(): Promise<Fixture> {
         `default-src 'none'; script-src 'self' 'nonce-n0nce' ${remote}; style-src 'self'; img-src 'self' ${remote}; connect-src 'self'`,
       );
       return send(types[".html"]!, `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>Fixture</title>
-<script src="/dist/consentinel.iife.js"></script><script src="/app.js"></script></head>
-<body><main><h1>Fixture</h1><button type="button" data-consentinel-open>Preferences</button></main>
+<script src="/dist/cookie-consent.iife.js"></script><script src="/app.js"></script></head>
+<body><main><h1>Fixture</h1><button type="button" data-consent-open>Preferences</button></main>
 <script type="text/plain" data-consent="analytics" data-consent-vendor="Google Analytics" data-src="/first.js"></script>
 <script type="text/plain" data-consent="analytics" data-consent-vendor="Google Analytics" nonce="n0nce">window.order.push("inline")</script>
 <script src="/remote-loader.js"></script></body></html>`);

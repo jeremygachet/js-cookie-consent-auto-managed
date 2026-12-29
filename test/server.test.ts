@@ -9,22 +9,22 @@ const registry = [
   { name: "ab", category: "analytics" as const, vendor: "AB" },
 ];
 const record = { v: 1 as const, at: Date.now(), choices: { analytics: true }, covered: ["analytics:AB"] };
-const cookie = `consentinel=${encodeURIComponent(JSON.stringify(record))}`;
+const cookie = `cookie-consent=${encodeURIComponent(JSON.stringify(record))}`;
 
 describe("parseConsent", () => {
   it("reads the record from a Cookie header", () => {
     expect(parseConsent(`a=1; ${cookie}`)).toEqual(record);
     expect(parseConsent("a=1")).toBeNull();
     expect(parseConsent(undefined)).toBeNull();
-    expect(parseConsent("consentinel=%E0%A4%A")).toBeNull();
+    expect(parseConsent("cookie-consent=%E0%A4%A")).toBeNull();
   });
 });
 
 describe("filterSetCookie", () => {
-  const headers = ["sid=S3CRET; HttpOnly", "ab=S3CRET", "zz=S3CRET", "consentinel=x", "old=; Max-Age=0"];
+  const headers = ["sid=S3CRET; HttpOnly", "ab=S3CRET", "zz=S3CRET", "cookie-consent=x", "old=; Max-Age=0"];
   it("keeps what is allowed and reports names only", () => {
     const out = filterSetCookie(headers, { registry, consent: null });
-    expect(out.allowed).toEqual(["sid=S3CRET; HttpOnly", "consentinel=x", "old=; Max-Age=0"]);
+    expect(out.allowed).toEqual(["sid=S3CRET; HttpOnly", "cookie-consent=x", "old=; Max-Age=0"]);
     expect(out.blocked).toEqual(["ab", "zz"]);
     expect(out.unknown).toEqual(["zz"]);
     expect(JSON.stringify([out.blocked, out.unknown])).not.toContain("S3CRET");

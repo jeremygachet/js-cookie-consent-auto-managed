@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startFixture, type Fixture } from "./fixtures.js";
 
 const cli = join(import.meta.dirname, "../dist/cli.js");
-const file = join(mkdtempSync(join(tmpdir(), "consentinel-")), "consent.json");
+const file = join(mkdtempSync(join(tmpdir(), "cookie-consent-")), "consent.json");
 let fixture: Fixture;
 
 const scan = (...args: string[]) =>
@@ -20,7 +20,7 @@ beforeAll(async () => {
 });
 afterAll(() => fixture.server.close());
 
-describe("consentinel scan", () => {
+describe("cookie-consent scan", () => {
   it("finds the HttpOnly cookie and fails on it being unlisted", async () => {
     const run = await scan("--registry", file, "--json");
     expect(run.code, run.stderr).toBe(1);

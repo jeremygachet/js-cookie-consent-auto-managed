@@ -19,7 +19,7 @@ npm install consentinel
 ```
 
 ```js
-import { createConsent, mountBanner } from "consentinel";
+import { createConsent, mountBanner } from "js-cookie-consent-auto-managed";
 
 export const consent = createConsent({
   registry: [
@@ -41,10 +41,10 @@ In the default `enforce` mode, everything refused that already exists is **delet
 storage entries of your own application that you have not declared. Run with `mode: "observe"` first, read
 the console warnings (or use `onDiscover`, or the scanner), declare what is yours, then remove the option.
 
-Any element with `data-consentinel-open` reopens the preferences:
+Any element with `data-consent-open` reopens the preferences:
 
 ```html
-<button type="button" data-consentinel-open>Cookie preferences</button>
+<button type="button" data-consent-open>Cookie preferences</button>
 ```
 
 Block your own tags until consent:
@@ -65,17 +65,17 @@ signature or a declaration's `hosts` are held until consent.
 
 ```html
 <head>
-  <script src="/vendor/consentinel.iife.js"></script>
-  <script src="/consent.js"></script> <!-- const consent = Consentinel.createConsent({…}).start(); -->
+  <script src="/vendor/cookie-consent.iife.js"></script>
+  <script src="/consent.js"></script> <!-- const consent = CookieConsent.createConsent({…}).start(); -->
 </head>
 ```
 
-In `consent.js`, call `Consentinel.mountBanner(consent)` once the DOM is ready. See [`examples/`](examples/).
+In `consent.js`, call `CookieConsent.mountBanner(consent)` once the DOM is ready. See [`examples/`](examples/).
 
 ### React
 
 ```jsx
-import { useConsent, ConsentGate } from "consentinel/react";
+import { useConsent, ConsentGate } from "js-cookie-consent-auto-managed/react";
 import { consent } from "./consent";
 
 export function Map() {
@@ -95,7 +95,7 @@ visitor is never asked about it.
 
 ```vue
 <script setup>
-import { useConsent } from "consentinel/vue";
+import { useConsent } from "js-cookie-consent-auto-managed/vue";
 import { consent } from "./consent";
 const state = useConsent(consent);
 </script>
@@ -140,7 +140,7 @@ Import `./consent` first in `main.ts`.
 ```js
 import "./consent"; // first
 import { Application, Controller } from "@hotwired/stimulus";
-import { createConsentController } from "consentinel/stimulus";
+import { createConsentController } from "js-cookie-consent-auto-managed/stimulus";
 import { consent } from "./consent";
 
 Application.start().register("consent", createConsentController(Controller, consent));
@@ -157,7 +157,7 @@ already recognised).
 
 ```js
 import express from "express";
-import { consentMiddleware } from "consentinel/server";
+import { consentMiddleware } from "js-cookie-consent-auto-managed/server";
 import registry from "./consent.json" with { type: "json" };
 
 const app = express();
@@ -191,7 +191,7 @@ functions for other servers and edge runtimes.
 | marketing | always (`exempt` is ignored) |
 | unclassified | cannot be consented to: refused |
 
-Your declaration wins over the built-in signatures (`import { signatures } from "consentinel"`), which win
+Your declaration wins over the built-in signatures (`import { signatures } from "js-cookie-consent-auto-managed"`), which win
 over "unclassified". `consent.declare([...])` adds entries at run time.
 
 ## How a new cookie is handled
@@ -220,7 +220,7 @@ consent.whenAllowed("analytics", () => loadChart()); // once; returns cancel
 ```
 
 Options: `registry`, `storage` (`"cookie"` default, `"local"`, or `{ get, set, remove }`), `storageKey`
-(`"consentinel"`), `maxAgeDays` (182, not extended by visits), `mode`, `autoBlock`, `reloadOnWithdraw`,
+(`"js-cookie-consent-auto-managed"`), `maxAgeDays` (182, not extended by visits), `mode`, `autoBlock`, `reloadOnWithdraw`,
 `onDiscover`, `onConsent`, `onChange`, `now`.
 
 The stored record is `{ v: 1, at, choices, covered, id? }`. `covered` lists the `category:vendor` pairs shown
@@ -255,17 +255,17 @@ The banner lives in a shadow root styled with a constructable stylesheet: no `<s
 attribute, no `innerHTML`, no `eval`, so it works under a strict Content-Security-Policy.
 
 ```css
-[data-consentinel-host] {
-  --consentinel-accent: #0b5d4b;
-  --consentinel-accent-fg: #fff;
-  --consentinel-bg: #fff;
-  --consentinel-fg: #111;
-  --consentinel-border: #767676;
-  --consentinel-radius: 4px;
-  --consentinel-font: Inter, sans-serif;
-  --consentinel-z: 9999;
+[data-consent-host] {
+  --consent-accent: #0b5d4b;
+  --consent-accent-fg: #fff;
+  --consent-bg: #fff;
+  --consent-fg: #111;
+  --consent-border: #767676;
+  --consent-radius: 4px;
+  --consent-font: Inter, sans-serif;
+  --consent-z: 9999;
 }
-[data-consentinel-host]::part(button) { text-transform: uppercase; }
+[data-consent-host]::part(button) { text-transform: uppercase; }
 ```
 
 Parts: `banner`, `panel`, `backdrop`, `category`, `switch`, `privacy-link`, `button`, `accept`, `refuse`,
@@ -301,7 +301,7 @@ règle RGPD / ePrivacy correspondante. **La détection est automatique, l'exempt
 inconnu est listé comme « non classé » et refusé.
 
 ```js
-import { createConsent, mountBanner } from "consentinel";
+import { createConsent, mountBanner } from "js-cookie-consent-auto-managed";
 
 const consent = createConsent({
   registry: [{ name: "_ga_*", category: "analytics", vendor: "Google Analytics" }],

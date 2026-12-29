@@ -10,7 +10,7 @@ const registry: Declaration[] = [
   { name: "ad_*", category: "marketing", vendor: "Ads" },
   { name: "lang", category: "functional", exempt: true },
 ];
-const stored = () => JSON.parse(decodeURIComponent(document.cookie.match(/consentinel=([^;]*)/)![1]!));
+const stored = () => JSON.parse(localStorage.getItem("cookie-consent")!);
 
 describe("before any choice", () => {
   it("blocks what needs consent and lets exempt entries through", () => {
@@ -63,7 +63,7 @@ describe("choices", () => {
     expect([has("_ga"), has("ad_id")]).toEqual([true, true]);
     expect(stored()).toEqual({ v: 1, at: 1000, choices: { analytics: true, marketing: true }, covered: ["analytics:Google", "marketing:Ads"].sort() });
     c.withdraw();
-    expect([has("_ga"), has("ad_id"), has("consentinel")]).toEqual([false, false, true]);
+    expect([has("_ga"), has("ad_id"), stored().choices.marketing]).toEqual([false, false, false]);
     expect(c.state.choices.analytics).toBe(false);
   });
   it("saves per category, off by default", () => {
@@ -80,7 +80,7 @@ describe("choices", () => {
     make({ registry, now }).start().acceptAll();
     reset.call(null);
     const day = 86400000;
-    document.cookie = `consentinel=${encodeURIComponent(JSON.stringify({ v: 1, at: 0, choices: { analytics: true }, covered: ["analytics:Google"] }))}`;
+    localStorage.setItem("cookie-consent", JSON.stringify({ v: 1, at: 0, choices: { analytics: true }, covered: ["analytics:Google"] }));
     const c = make({ registry: [registry[1]!], now }).start();
     t = 100 * day;
     expect(c.allows("analytics")).toBe(true);
@@ -92,6 +92,37 @@ describe("choices", () => {
     make({ registry, onConsent }).start().acceptAll();
     expect(onConsent.mock.calls[0]![0].id).toMatch(/^[0-9a-f-]{36}$/);
     expect(stored().id).toBe(onConsent.mock.calls[0]![0].id);
+  });
+  it("sends each choice to the endpoint, and what is waiting on the next start", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const first = make({ registry, endpoint: "/consents" }).start();
+      expect(fetchMock).not.toHaveBeenCalled();
+      first.refuseAll();
+      expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toEqual(stored());
+      expect(stored().id).toBeTruthy();
+      await vi.waitFor(() => expect(localStorage.getItem("cookie-consent-outbox")).toContain(stored().id));
+      first.stop();
+      fetchMock.mockImplementation(async () => new Response());
+      const second = make({ registry, endpoint: "/consents" }).start();
+      await vi.waitFor(() => expect(localStorage.getItem("cookie-consent-outbox")).toBe("[]"));
+      expect(second.state.entries.map((e) => e.name)).not.toContain("cookie-consent-outbox");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("keeps no identifier when the choice stays on the device", () => {
+    make({ registry }).start().acceptAll();
+    expect(stored().id).toBeUndefined();
+  });
+  it("asks again when the revision changes", () => {
+    make({ registry }).start().acceptAll();
+    const c = make({ registry, revision: 2 }).start();
+    expect(c.state).toMatchObject({ status: "undecided", needsPrompt: true });
+    c.acceptAll();
+    expect(stored().revision).toBe(2);
+    expect(make({ registry, revision: 2 }).start().state.needsPrompt).toBe(false);
   });
   it("does nothing for an identical choice", () => {
     const onConsent = vi.fn();
@@ -117,9 +148,9 @@ describe("choices", () => {
     const c = make({ registry, storage: "local" }).start();
     c.acceptAll();
     document.cookie = "_ga=1";
-    const record = JSON.parse(localStorage.getItem("consentinel")!);
-    localStorage.setItem("consentinel", JSON.stringify({ ...record, choices: { analytics: false } }));
-    window.dispatchEvent(new StorageEvent("storage", { key: "consentinel" }));
+    const record = JSON.parse(localStorage.getItem("cookie-consent")!);
+    localStorage.setItem("cookie-consent", JSON.stringify({ ...record, choices: { analytics: false } }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "cookie-consent" }));
     expect(c.state.choices.analytics).toBe(false);
     expect(has("_ga")).toBe(false);
   });

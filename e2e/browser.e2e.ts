@@ -37,7 +37,7 @@ const open = async (path = "/") => {
   await page.goto(fixture.url + path, { waitUntil: "load" });
 };
 const jar = async () => (await context.cookies()).map((c) => c.name).sort();
-const banner = () => page.locator('[data-consentinel-host] [part~="banner"]');
+const banner = () => page.locator('[data-consent-host] [part~="banner"]');
 const dialog = () => page.getByRole("dialog");
 const button = (name: string) => page.getByRole("button", { name });
 const violations = () => page.evaluate(() => (window as any).violations as string[]);
@@ -92,14 +92,14 @@ describe("cookies", () => {
     await button("Accept all").click();
     await expect.poll(() => page.evaluate(() => (window as any).order)).toEqual(["external", "inline"]);
     await expect.poll(jar).toContain("_ga");
-    const record = (await context.cookies()).find((c) => c.name === "consentinel")!;
+    const record = (await context.cookies()).find((c) => c.name === "cookie-consent")!;
     expect(record).toMatchObject({ sameSite: "Lax", path: "/" });
 
     await page.reload();
     expect(await banner().isVisible()).toBe(false);
     await page.getByRole("button", { name: "Preferences" }).click();
     await dialog().getByRole("button", { name: "Reject all" }).click();
-    await expect.poll(jar).toEqual(["app_session", "consentinel"]);
+    await expect.poll(jar).toEqual(["app_session", "cookie-consent"]);
     await page.evaluate(() => (document.cookie = "_ga=2; path=/"));
     expect(await jar()).not.toContain("_ga");
     expect(await violations()).toEqual([]);
@@ -160,7 +160,7 @@ describe("accessibility", () => {
     await page.keyboard.press("Enter");
     const focusedInDialog = () =>
       page.evaluate(() => {
-        const root = document.querySelector("[data-consentinel-host]")!.shadowRoot!;
+        const root = document.querySelector("[data-consent-host]")!.shadowRoot!;
         return root.querySelector('[role="dialog"]')!.contains(root.activeElement);
       });
     for (let i = 0; i < 12; i++) {
@@ -169,7 +169,7 @@ describe("accessibility", () => {
     }
     await page.keyboard.press("Escape");
     expect(await dialog().isVisible()).toBe(false);
-    expect(await page.evaluate(() => document.querySelector("[data-consentinel-host]")!.shadowRoot!.activeElement?.textContent)).toBe("Choose");
+    expect(await page.evaluate(() => document.querySelector("[data-consent-host]")!.shadowRoot!.activeElement?.textContent)).toBe("Choose");
     expect(await page.evaluate(() => (window as any).consent.state.status)).toBe("undecided");
   });
 

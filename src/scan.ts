@@ -1,4 +1,4 @@
-import { Registry, suggest } from "./core/registry.js";
+import { Registry } from "./core/registry.js";
 import { DEFAULT_KEY } from "./core/record.js";
 import type { Declaration, Kind } from "./core/types.js";
 
@@ -42,7 +42,7 @@ export function analyze(found: Found[], declarations: Declaration[], options: { 
     seen.add(key);
     const c = registry.classify(f.name, f.kind);
     const suggestion =
-      c.source === "unknown" ? (suggest(f.name)?.category ?? (f.domain ? registry.byHost(f.domain.replace(/^\./, ""))?.category : undefined)) : undefined;
+      c.source === "unknown" ? (c.suggestion?.category ?? (f.domain ? registry.byHost(f.domain.replace(/^\./, ""))?.category : undefined)) : undefined;
     items.push({
       ...f,
       category: c.category,

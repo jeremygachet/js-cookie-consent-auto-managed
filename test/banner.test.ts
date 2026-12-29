@@ -11,7 +11,7 @@ const registry: Declaration[] = [
   { name: "sess", category: "necessary" },
   { name: "_ga", category: "analytics", vendor: "Google", purpose: { fr: "Mesure", en: "Measure" }, duration: "13 months" },
 ];
-const root = () => document.querySelector("[data-consentinel-host]")!.shadowRoot!;
+const root = () => document.querySelector("[data-consent-host]")!.shadowRoot!;
 const q = <T extends Element = HTMLElement>(s: string) => root().querySelector<T & HTMLElement>(s)!;
 const button = (part: string) => q<HTMLButtonElement>(`button[part~="${part}"]`);
 const layer = () => q('[part="banner"]');
@@ -87,7 +87,7 @@ describe("panel", () => {
   });
   it("closes on Escape without choosing and returns focus", () => {
     const opener = document.createElement("button");
-    opener.setAttribute("data-consentinel-open", "");
+    opener.setAttribute("data-consent-open", "");
     document.body.append(opener);
     const { consent } = setup();
     opener.focus();
@@ -125,9 +125,9 @@ describe("mounting", () => {
     const { consent, handle } = setup();
     expect(mountBanner(consent)).toBe(handle);
     document.documentElement.replaceChild(document.createElement("body"), document.body);
-    await vi.waitFor(() => expect(document.querySelectorAll("[data-consentinel-host]")).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelectorAll("[data-consent-host]")).toHaveLength(1));
     handle.destroy();
-    expect(document.querySelector("[data-consentinel-host]")).toBeNull();
+    expect(document.querySelector("[data-consent-host]")).toBeNull();
     mountBanner(consent).destroy();
   });
 });
@@ -140,7 +140,7 @@ describe("resource rows", () => {
     const { consent } = setup();
     consent.open();
     const names = [...root().querySelectorAll("tbody td:first-child")].map((td) => td.textContent);
-    expect(names).toEqual(["sess", "consentinel", "_ga", "Lonely"].sort((a, b) => names.indexOf(a) - names.indexOf(b)));
+    expect(names).toEqual(["sess", "cookie-consent", "_ga", "Lonely"].sort((a, b) => names.indexOf(a) - names.indexOf(b)));
     expect(names).toHaveLength(4);
   });
 });

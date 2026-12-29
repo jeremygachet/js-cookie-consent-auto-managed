@@ -3,13 +3,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { analyze, exitCode, merge, type Found, type RegistryFile } from "./scan.js";
 
-const USAGE = `Usage: consentinel scan <url…> [options]
+const USAGE = `Usage: npx js-cookie-consent-auto-managed scan <url…> [options]
 
   --registry <file>  JSON file: { "registry": [...], "toReview": [] }
   --write            add recognised entries to the file; unknown ones go to "toReview"
   --accept           press "Accept all" first, to see what loads after consent
   --json             machine-readable report
-  --key <name>       consent storage key (default "consentinel")
+  --key <name>       consent storage key (default "cookie-consent")
 
 Exit code: 0 clean, 1 unlisted entry or consent violation, 2 could not scan.`;
 
@@ -44,13 +44,13 @@ async function visit(browser: any, url: string, accept: boolean): Promise<Found[
     await page.goto(url, { waitUntil: "load" });
     await settle(page);
     if (accept) {
-      const button = page.locator('[data-consentinel-host] [part~="banner"] [part~="accept"]');
+      const button = page.locator('[data-consent-host] [part~="banner"] [part~="accept"]');
       if (await button.isVisible()) {
         await button.click();
         await settle(page);
         await page.reload({ waitUntil: "load" });
         await settle(page);
-      } else process.stderr.write(`consentinel: no "Accept all" button on ${url}\n`);
+      } else process.stderr.write(`cookie-consent: no "Accept all" button on ${url}\n`);
     }
     const found: Found[] = (await context.cookies()).map((c: any) => ({ name: c.name, kind: "cookie", domain: c.domain, httpOnly: c.httpOnly }));
     for (const frame of page.frames()) {

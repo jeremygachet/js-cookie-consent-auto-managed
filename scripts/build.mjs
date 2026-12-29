@@ -1,29 +1,31 @@
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { chmodSync, rmSync } from "node:fs";
+import { chmodSync, readdirSync, rmSync } from "node:fs";
 
 rmSync("dist", { recursive: true, force: true });
+
+const adapters = readdirSync("src/adapters").map((file) => `src/adapters/${file}`);
 
 const common = { bundle: true, target: "es2022", legalComments: "none", logLevel: "warning", charset: "utf8" };
 
 await build({
   ...common,
-  entryPoints: ["src/index.ts", "src/adapters/react.ts", "src/adapters/vue.ts", "src/adapters/stimulus.ts", "src/server.ts", "src/cli.ts"],
+  entryPoints: ["src/index.ts", ...adapters, "src/server.ts", "src/cli.ts"],
   outbase: "src",
   outdir: "dist",
   format: "esm",
   splitting: true,
   chunkNames: "chunks/[name]-[hash]",
   platform: "neutral",
-  external: ["node:*", "react", "vue", "playwright"],
+  external: ["node:*", "react", "vue", "svelte", "svelte/*", "solid-js", "@angular/*", "playwright"],
 });
 
 await build({
   ...common,
   entryPoints: ["src/index.ts"],
-  outfile: "dist/consentinel.iife.js",
+  outfile: "dist/cookie-consent.iife.js",
   format: "iife",
-  globalName: "Consentinel",
+  globalName: "CookieConsent",
   minify: true,
 });
 

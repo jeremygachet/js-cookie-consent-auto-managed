@@ -2,8 +2,10 @@ import { cookieAttributes } from "./cookies.js";
 import type { Category, ConsentCategory, ConsentRecord, StorageAdapter } from "./types.js";
 
 export const CONSENT_CATEGORIES: ConsentCategory[] = ["functional", "analytics", "marketing"];
-export const DEFAULT_KEY = "consentinel";
+export const DEFAULT_KEY = "cookie-consent";
 export const DEFAULT_MAX_AGE_DAYS = 182;
+/** Where records wait when the endpoint of the site cannot be reached. */
+export const outboxKey = (storageKey: string): string => `${storageKey}-outbox`;
 const DAY = 86400000;
 
 export const pairOf = (category: Category, vendor?: string): string => `${category}:${vendor ?? ""}`;
@@ -18,12 +20,13 @@ export function isAllowed(
 }
 
 /** Anything invalid, tampered with or expired counts as no choice. */
-export function parseRecord(raw: string | null | undefined, now: number, maxAgeDays: number): ConsentRecord | null {
+export function parseRecord(raw: string | null | undefined, now: number, maxAgeDays: number, revision = 1): ConsentRecord | null {
   if (!raw) return null;
   try {
     const r = JSON.parse(raw);
     const valid =
       r?.v === 1 &&
+      (r.revision ?? 1) === revision &&
       Number.isFinite(r.at) &&
       r.at <= now + DAY &&
       now - r.at <= maxAgeDays * DAY &&

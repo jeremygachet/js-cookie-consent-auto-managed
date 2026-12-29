@@ -27,8 +27,10 @@ const en = {
   vendor: "Provider",
   purpose: "Purpose",
   duration: "Duration",
+  thisSite: "This site",
 };
 
+/** Every text of the interface. Each one can be replaced with the `texts` option. */
 export type Texts = typeof en;
 
 const fr: Texts = {
@@ -58,6 +60,104 @@ const fr: Texts = {
   vendor: "Fournisseur",
   purpose: "Finalité",
   duration: "Durée",
+  thisSite: "Ce site",
 };
 
-export const texts: Record<Lang, Texts> = { en, fr };
+const de: Texts = {
+  label: "Cookie-Einwilligung",
+  message: "Wir verwenden Cookies und ähnliche Speicher, um diese Website zu betreiben und, mit Ihrer Zustimmung, für die folgenden Zwecke. Sie können Ihre Meinung jederzeit ändern.",
+  privacy: "Datenschutzerklärung",
+  accept: "Alle akzeptieren",
+  refuse: "Alle ablehnen",
+  customize: "Auswählen",
+  title: "Ihre Cookie-Einstellungen",
+  intro: "Aktivieren Sie nur, womit Sie einverstanden sind. Sie können dies jederzeit ändern.",
+  save: "Auswahl speichern",
+  close: "Schließen",
+  reopen: "Cookies",
+  alwaysActive: "Immer aktiv",
+  necessary: "Notwendig",
+  necessaryHelp: "Für den Betrieb der Website erforderlich.",
+  functional: "Funktional",
+  functionalHelp: "Komfortfunktionen wie Einstellungen und Chat.",
+  analytics: "Reichweitenmessung",
+  analyticsHelp: "Verstehen, wie die Website genutzt wird.",
+  marketing: "Marketing",
+  marketingHelp: "Werbung und Tracking über Websites hinweg.",
+  unclassified: "Blockiert (nicht eingestuft)",
+  unclassifiedHelp: "Von der Website noch nicht identifiziert und daher abgelehnt.",
+  name: "Name",
+  vendor: "Anbieter",
+  purpose: "Zweck",
+  duration: "Dauer",
+  thisSite: "Diese Website",
+};
+
+const es: Texts = {
+  label: "Consentimiento de cookies",
+  message: "Usamos cookies y almacenamientos similares para que este sitio funcione y, con su acuerdo, para las finalidades siguientes. Puede cambiar de opinión en cualquier momento.",
+  privacy: "Política de privacidad",
+  accept: "Aceptar todo",
+  refuse: "Rechazar todo",
+  customize: "Elegir",
+  title: "Sus preferencias de cookies",
+  intro: "Active solo lo que acepta. Puede cambiarlo en cualquier momento.",
+  save: "Guardar mi elección",
+  close: "Cerrar",
+  reopen: "Cookies",
+  alwaysActive: "Siempre activas",
+  necessary: "Necesarias",
+  necessaryHelp: "Imprescindibles para que el sitio funcione.",
+  functional: "Funcionales",
+  functionalHelp: "Funciones de comodidad, como las preferencias y el chat.",
+  analytics: "Medición de audiencia",
+  analyticsHelp: "Entender cómo se usa el sitio.",
+  marketing: "Publicidad",
+  marketingHelp: "Publicidad y seguimiento entre sitios.",
+  unclassified: "Bloqueadas (sin clasificar)",
+  unclassifiedHelp: "El sitio aún no las ha identificado, por lo que se rechazan.",
+  name: "Nombre",
+  vendor: "Proveedor",
+  purpose: "Finalidad",
+  duration: "Duración",
+  thisSite: "Este sitio",
+};
+
+const it: Texts = {
+  label: "Consenso ai cookie",
+  message: "Usiamo cookie e archivi simili per far funzionare questo sito e, con il tuo consenso, per le finalità seguenti. Puoi cambiare idea in qualsiasi momento.",
+  privacy: "Informativa sulla privacy",
+  accept: "Accetta tutto",
+  refuse: "Rifiuta tutto",
+  customize: "Scegli",
+  title: "Le tue preferenze sui cookie",
+  intro: "Attiva solo ciò che accetti. Puoi cambiare idea in qualsiasi momento.",
+  save: "Salva le mie scelte",
+  close: "Chiudi",
+  reopen: "Cookie",
+  alwaysActive: "Sempre attivi",
+  necessary: "Necessari",
+  necessaryHelp: "Indispensabili per il funzionamento del sito.",
+  functional: "Funzionali",
+  functionalHelp: "Funzioni di comodità, come preferenze e chat.",
+  analytics: "Misurazione del pubblico",
+  analyticsHelp: "Capire come viene usato il sito.",
+  marketing: "Pubblicità",
+  marketingHelp: "Pubblicità e tracciamento tra siti.",
+  unclassified: "Bloccati (non classificati)",
+  unclassifiedHelp: "Non ancora identificati dal sito, quindi rifiutati.",
+  name: "Nome",
+  vendor: "Fornitore",
+  purpose: "Finalità",
+  duration: "Durata",
+  thisSite: "Questo sito",
+};
+
+/** Built-in texts, by language. */
+export const texts: Record<Lang, Texts> = { en, fr, de, es, it };
+
+/** Picks the language: the option, then `<html lang>`, then English. Regions are ignored. */
+export function resolveLang(preferred?: string): Lang {
+  const codes = [preferred ?? "", document.documentElement.lang].map((code) => code.toLowerCase().replace(/[-_].*/, ""));
+  return (codes.find((code) => Object.hasOwn(texts, code)) as Lang | undefined) ?? "en";
+}

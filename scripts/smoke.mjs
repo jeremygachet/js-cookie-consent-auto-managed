@@ -1,10 +1,11 @@
 // Every built entry must import in plain Node without touching window or document (SSR).
-for (const entry of ["consentinel", "consentinel/react", "consentinel/vue", "consentinel/stimulus", "consentinel/server", "consentinel/consentinel.iife.js"]) {
+const name = "js-cookie-consent-auto-managed";
+const entries = ["", "/react", "/vue", "/svelte", "/angular", "/solid", "/stimulus", "/server", "/cookie-consent.iife.js"];
+for (const entry of entries.map((path) => name + path)) {
   await import(entry);
   console.log("ok", entry);
 }
-const { createConsent, mountBanner } = await import("consentinel");
-const consent = createConsent({ registry: [{ name: "a", category: "analytics" }] }).start();
-mountBanner(consent).destroy();
+const { createCookieConsent } = await import(name);
+const consent = createCookieConsent({ registry: [{ name: "a", category: "analytics" }] }).start();
 consent.stop();
-console.log("ok SSR createConsent, start, mountBanner");
+console.log("ok createCookieConsent on a server");

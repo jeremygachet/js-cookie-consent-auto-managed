@@ -13,6 +13,12 @@ describe("parseRecord", () => {
       JSON.stringify({ ...rec, choices: { analytics: "yes" } }), JSON.stringify({ ...rec, covered: [1] }),
       JSON.stringify({ ...rec, at: 5000 * DAY })]) expect(parse(raw)).toBeNull();
   });
+  it("treats a choice made under another revision as no choice", () => {
+    const at = (revision?: number) => JSON.stringify({ ...rec, revision });
+    expect(parseRecord(at(), 1001 * DAY, 182, 2)).toBeNull();
+    expect(parseRecord(at(2), 1001 * DAY, 182)).toBeNull();
+    expect(parseRecord(at(2), 1001 * DAY, 182, 2)).not.toBeNull();
+  });
   it("expires after maxAgeDays", () => {
     expect(parse(JSON.stringify(rec), (1000 + 182) * DAY - 1)).not.toBeNull();
     expect(parse(JSON.stringify(rec), (1000 + 182) * DAY + 1)).toBeNull();
@@ -35,11 +41,11 @@ describe("isAllowed", () => {
 });
 
 describe("store", () => {
-  beforeEach(() => { localStorage.clear(); document.cookie = "consentinel=; max-age=0; path=/"; });
+  beforeEach(() => { localStorage.clear(); document.cookie = "cookie-consent=; max-age=0; path=/"; });
   it("round-trips through a cookie", () => {
-    const s = createStore(resolveStorage("cookie", "consentinel", 182));
+    const s = createStore(resolveStorage("cookie", "cookie-consent", 182));
     s.set('{"a":"; ="}');
-    expect(document.cookie).toContain("consentinel=%7B");
+    expect(document.cookie).toContain("cookie-consent=%7B");
     expect(s.get()).toBe('{"a":"; ="}');
     s.remove();
     expect(s.get()).toBeNull();

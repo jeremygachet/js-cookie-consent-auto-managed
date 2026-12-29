@@ -1,7 +1,8 @@
 import { cookieNames, deleteCookie } from "./cookies.js";
+import { createDelivery } from "./delivery.js";
 import { installGuard, type Guard } from "./guard.js";
 import { CONSENT_CATEGORIES, DEFAULT_KEY, DEFAULT_MAX_AGE_DAYS, createStore, isAllowed, pairOf, parseRecord, resolveStorage } from "./record.js";
-import { Registry, fromDeclaration, kindsOf, suggest, type Classification } from "./registry.js";
+import { Registry, fromDeclaration, kindsOf, type Classification } from "./registry.js";
 import { createResources } from "./resources.js";
 import type { Category, Choices, Consent, ConsentCategory, ConsentOptions, ConsentRecord, ConsentState, Entry, Kind } from "./types.js";
 
@@ -12,7 +13,7 @@ function safe<T>(fn: ((arg: T) => void) | undefined, arg: T): void {
   try {
     fn?.(arg);
   } catch (error) {
-    console.error("[consentinel] a callback threw:", error);
+    console.error("[cookie-consent] a callback threw:", error);
   }
 }
 
@@ -28,16 +29,18 @@ function randomId(): string {
 
 export function createConsent(options: ConsentOptions = {}): Consent {
   const {
-    storage = "cookie",
+    storage = "local",
     storageKey = DEFAULT_KEY,
     maxAgeDays = DEFAULT_MAX_AGE_DAYS,
+    revision = 1,
     mode = "enforce",
     autoBlock = true,
     now = Date.now,
   } = options;
   const enforce = mode !== "observe";
-  const registry = new Registry(options.registry ?? [], storageKey);
+  const registry = new Registry(options.registry ?? [], storageKey, maxAgeDays);
   const store = createStore(resolveStorage(storage, storageKey, maxAgeDays));
+  const delivery = createDelivery(storageKey, options.endpoint);
   const observed = new Map<string, { name: string; kind: Kind }>();
   const found = new Map<string, { name: string; classification: Classification }>();
   const subscribers = new Set<(state: ConsentState) => void>();
@@ -76,7 +79,6 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       kind,
       observed: seen,
       blocked: enforce && !allowed(c),
-      ...(c.source === "unknown" && { suggestion: suggest(name) }),
     });
   }
 
@@ -157,11 +159,12 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   function see(name: string, kind: Kind): Classification {
     const c = registry.classify(name, kind);
     const key = `${kind}|${name}`;
-    if (observed.has(key)) return c;
+    // The entry of the module is always listed: seeing it is not news.
+    if (observed.has(key) || registry.isOwn(name)) return c;
     observed.set(key, { name, kind });
     if (c.source === "unknown") {
       console.warn(
-        `[consentinel] unknown ${kind} entry "${name}" ${enforce ? "was refused" : "found"}. ` +
+        `[cookie-consent] unknown ${kind} entry "${name}" ${enforce ? "was refused" : "found"}. ` +
           `Declare it in \`registry\`: { name: "${name}", kind: "${kind}", category: "..." }.`,
       );
     }
@@ -182,7 +185,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   /** Reads the stored choice again, finds what already exists and removes what is refused. */
   function scan(): void {
     if (!started) return;
-    const revoked = setRecord(parseRecord(store.get(), now(), maxAgeDays));
+    const revoked = setRecord(parseRecord(store.get(), now(), maxAgeDays, revision));
     // One notification for the whole scan.
     batching = true;
     try {
@@ -235,10 +238,19 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       CONSENT_CATEGORIES.every((c) => previous.choices[c] === choices[c]);
     if (same) return publish();
 
-    const next: ConsentRecord = { v: 1, at: now(), choices, covered, ...(options.onConsent && { id: randomId() }) };
+    const next: ConsentRecord = {
+      v: 1,
+      at: now(),
+      choices,
+      covered,
+      ...(revision !== 1 && { revision }),
+      // Nobody needs an identifier when the choice never leaves the device.
+      ...((options.onConsent || options.endpoint) && { id: randomId() }),
+    };
     const revoked = revokes(previous, next);
     store.set(JSON.stringify(next));
     record = next;
+    void delivery.send(next);
     safe(options.onConsent, { ...next, choices: { ...choices }, covered: [...covered] });
     scan();
     if (!started) publish();
@@ -249,7 +261,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     start() {
       if (started || typeof window === "undefined") return api;
       started = true;
-      record = parseRecord(store.get(), now(), maxAgeDays);
+      record = parseRecord(store.get(), now(), maxAgeDays, revision);
       guard = installGuard((name, kind) => {
         if (!name) return !enforce;
         const c = see(name, kind);
@@ -273,6 +285,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       }
       resources.start(autoBlock && enforce);
       scan();
+      void delivery.flush();
       return api;
     },
     stop() {

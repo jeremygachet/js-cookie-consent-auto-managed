@@ -9,6 +9,8 @@ export type { ConsentRecord, Declaration } from "./core/types.js";
 export interface ParseOptions {
   storageKey?: string;
   maxAgeDays?: number;
+  /** Same value as in the browser. Default: 1. */
+  revision?: number;
   now?: () => number;
 }
 
@@ -36,8 +38,8 @@ export interface MiddlewareOptions extends ParseOptions {
 
 /** The visitor's choice from a `Cookie` request header. Needs `storage: "cookie"` in the browser. */
 export function parseConsent(cookieHeader: string | undefined | null, options: ParseOptions = {}): ConsentRecord | null {
-  const { storageKey = DEFAULT_KEY, maxAgeDays = DEFAULT_MAX_AGE_DAYS, now = Date.now } = options;
-  return parseRecord(decodeCookieValue(cookieHeader ?? "", storageKey), now(), maxAgeDays);
+  const { storageKey = DEFAULT_KEY, maxAgeDays = DEFAULT_MAX_AGE_DAYS, revision, now = Date.now } = options;
+  return parseRecord(decodeCookieValue(cookieHeader ?? "", storageKey), now(), maxAgeDays, revision);
 }
 
 function filter(headers: string[], registry: Registry, consent: ConsentRecord | null, observe: boolean, now: number): FilterResult {
@@ -90,7 +92,7 @@ export function consentMiddleware(options: MiddlewareOptions) {
   const rules = new Registry(registry, storageKey);
   const warned = new Set<string>();
 
-  return function consentinel(req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void): void {
+  return function cookieConsent(req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void): void {
     const consent = parseConsent(req.headers.cookie, options);
     const writeHead = res.writeHead as (...args: unknown[]) => ServerResponse;
     res.writeHead = function (this: ServerResponse, ...args: unknown[]) {
@@ -108,13 +110,13 @@ export function consentMiddleware(options: MiddlewareOptions) {
         for (const name of result.unknown) {
           if (warned.has(name)) continue;
           warned.add(name);
-          console.warn(`[consentinel] unknown cookie "${name}" set by the server. Declare it in \`registry\`.`);
+          console.warn(`[cookie-consent] unknown cookie "${name}" set by the server. Declare it in \`registry\`.`);
         }
         if (result.blocked.length || result.unknown.length) {
           try {
             onBlocked?.({ blocked: result.blocked, unknown: result.unknown });
           } catch (error) {
-            console.error("[consentinel] a callback threw:", error);
+            console.error("[cookie-consent] a callback threw:", error);
           }
         }
       }

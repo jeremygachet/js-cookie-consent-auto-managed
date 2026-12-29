@@ -22,7 +22,7 @@ callback, scanner) and never changes the treatment. Precedence: site declaration
 ## Package
 
 TypeScript, zero runtime dependency, ESM. Builds: `dist/index.js` (core + UI), per-adapter files, and
-`dist/consentinel.iife.js` (`window.Consentinel`). `.d.ts` for all. Importing any entry in Node (SSR) must not touch
+`dist/cookie-consent.iife.js` (`window.CookieConsent`). `.d.ts` for all. Importing any entry in Node (SSR) must not touch
 `window`/`document`. Exports:
 
 - `consentinel`: `createConsent(options)`, `mountBanner(consent, uiOptions)`, `signatures`, types
@@ -44,7 +44,7 @@ interface Declaration { name: string            // exact, or with `*` wildcards
 const consent = createConsent({
   registry: Declaration[],
   storage: "local" | "cookie" | StorageAdapter,  // {get(): string|null, set(v), remove()}; default "cookie"
-  storageKey: "consentinel", maxAgeDays: 182, 
+  storageKey: "js-cookie-consent-auto-managed", maxAgeDays: 182, 
   mode: "enforce" | "observe",                  // observe: detects and reports, never blocks
   autoBlock: true,                              // known third-party hosts
   onDiscover(entry), onConsent(record), onChange(state),
@@ -93,11 +93,11 @@ Withdrawal deletes entries of the refused categories and fires `onChange`. Code 
 
 ## UI (`mountBanner`)
 Custom element-free: a host div with an open shadow root and `adoptedStyleSheets` (works under strict CSP; no inline style attribute, no innerHTML). Themed with CSS variables
-`--consentinel-*` and `::part()`. Texts `fr` and `en`, language from `<html lang>`, every text can be overridden by `texts`.
+`--consent-*` and `::part()`. Texts `fr` and `en`, language from `<html lang>`, every text can be overridden by `texts`.
 - First layer: what and why in one sentence, optional privacy link, **Tout refuser** and **Tout accepter** with the same style, size and level, and "Choisir".
 - Panel: one switch per category *that has entries*, off by default; necessary shown as always active; under each, a table of entries (name, vendor, purpose, duration). Unclassified ones listed as "blocked". Refuse all / accept all / save.
 - WCAG 2.1 AA: region with label, panel is `<dialog>`-like with focus trap, Escape closes without choosing, focus returned, real checkboxes, 44px targets, contrast, reduced motion, no page blocking on layer one.
-- Reopen: any element with `data-consentinel-open`, delegated click. Optional `floatingButton`.
+- Reopen: any element with `data-consent-open`, delegated click. Optional `floatingButton`.
 - Not the site's own choice of pages: `mountBanner` returns `{destroy()}`; safe to call again (Turbo replaces the body: remounts if the host has left the document, via `turbo:load`-agnostic MutationObserver on documentElement childList).
 
 ## Server (`consentinel/server`)

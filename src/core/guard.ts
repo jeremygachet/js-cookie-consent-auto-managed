@@ -19,7 +19,7 @@ export function installGuard(decide: Decide, now: () => number): Guard {
     try {
       return decide(name, kind);
     } catch (error) {
-      console.error("[consentinel] guard failed:", error);
+      console.error("[cookie-consent] guard failed:", error);
       return false;
     }
   };
