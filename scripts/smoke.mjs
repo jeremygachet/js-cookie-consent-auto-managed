@@ -3,7 +3,7 @@
 await import("@angular/compiler");
 
 const name = "js-cookie-consent-auto-managed";
-const entries = ["", "/react", "/vue", "/svelte", "/angular", "/solid", "/stimulus", "/server", "/cookie-consent.iife.js"];
+const entries = ["", "/react", "/vue", "/svelte", "/angular", "/solid", "/stimulus", "/server", "/cookie-consent.iife.js", "/cookie-consent.esm.js"];
 for (const entry of entries.map((path) => name + path)) {
   await import(entry);
   console.log("ok", entry);

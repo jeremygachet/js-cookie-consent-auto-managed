@@ -33,6 +33,7 @@ const ORDER = ["necessary", "functional", "analytics", "marketing", "unclassifie
 
 type Props = Record<string, string>;
 
+/** Creates an element. Text goes in as text, never as HTML. */
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) el.setAttribute(k, v);

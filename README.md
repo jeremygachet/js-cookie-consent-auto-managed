@@ -1,336 +1,648 @@
-# Consentinel
+# JS cookie consent auto-managed
 
-Cookie consent for any JavaScript site, without a framework and without runtime dependencies. It notices
-the cookies and storage entries a page tries to write, adds them to the site's list, classifies them and
-applies the matching GDPR/ePrivacy rule.
+**Open source cookie consent for any JavaScript site.** It detects the cookies and storage entries your pages
+create, classifies them, blocks and deletes the ones the visitor has not accepted, and shows a customisable
+banner designed around GDPR and CNIL rules. MIT licence, TypeScript, no runtime dependency, about 17 kB gzipped.
 
-**Detection and listing are automatic. Exemption never is.** A name nobody recognises is listed as
-`unclassified` and refused: calling it "necessary" by guesswork would mean placing it without consent.
+Works with **React, Next.js, Vue, Nuxt, Svelte, Angular, Solid, Stimulus, Rails, plain HTML** and, as Lightning
+web components, **Salesforce Experience Cloud**.
 
-Consentinel helps you comply. It does not certify that you do: the registry, the wording, your privacy
-policy and what your servers and partners do remain your responsibility.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/templates-dark.png">
+  <img alt="Six cookie banner templates: card, bar, glass, center, paper and arcade" src="docs/images/templates.png">
+</picture>
 
-[Résumé en français](#en-français)
+- **Automatic**: notices every new cookie, `localStorage` and `sessionStorage` write, and names the vendor when it
+  knows it.
+- **Strict**: an unknown cookie is refused. It is never called "necessary" by guesswork: only your own declaration
+  can do that.
+- **Complete**: one component handles detection, blocking, deletion, banner, preferences, storage and proof.
+- **Yours**: six animated templates, 21 CSS variables, five languages, every text replaceable.
+- **Tested**: every line and branch is covered by tests, plus end-to-end tests in Chromium with a strict
+  Content-Security-Policy and accessibility checks.
+
+**Contents**:
+[Install](#install) ·
+[Quick start](#quick-start) ·
+[Frameworks](#frameworks) ·
+[Declare your cookies](#declare-your-cookies) ·
+[Templates and theming](#templates-and-theming) ·
+[Storage and endpoint](#storage-and-your-own-endpoint) ·
+[Block third-party tags](#block-third-party-tags) ·
+[Server](#filter-cookies-on-the-server) ·
+[Scanner](#scan-your-site) ·
+[API](#api) ·
+[GDPR and CNIL](#gdpr-and-cnil-rules) ·
+[Limits](#limits) ·
+[FAQ](#faq) ·
+[En français](#en-français)
+
+> This module helps you comply. It does not certify that you do, and it is not legal advice: your declarations, your
+> wording, your privacy policy and what your partners do remain your responsibility.
+
+## Install
+
+The package is not on the npm registry yet. Install it from GitHub; npm builds it for you:
+
+```sh
+npm install github:jeremygachet/js-cookie-consent-auto-managed#v1.0
+```
+
+**Without a bundler**, copy one of these files to your site from `node_modules/js-cookie-consent-auto-managed/dist/`:
+
+| File | For |
+| --- | --- |
+| `cookie-consent.iife.js` | a classic script tag; it creates `window.CookieConsent` |
+| `cookie-consent.esm.js` | `import` in the browser and import maps |
+
+Serve it from your own domain: a consent tool should not call a third party.
 
 ## Quick start
 
-```sh
-npm install consentinel
-```
+### 1. Observe
 
 ```js
-import { createConsent, mountBanner } from "js-cookie-consent-auto-managed";
+// consent.js
+import { createCookieConsent } from "js-cookie-consent-auto-managed";
 
-export const consent = createConsent({
+export const consent = createCookieConsent({
+  mode: "observe", // blocks and deletes nothing yet
   registry: [
     { name: "shop_session", category: "necessary", purpose: "Keeps you signed in" },
-    { name: "_ga_*", category: "analytics", vendor: "Google Analytics", duration: "13 months" },
+    { name: "_ga*", category: "analytics", vendor: "Google Analytics", duration: "13 months" },
   ],
-  mode: "observe", // start here, see below
+  banner: { template: "card", privacyUrl: "/privacy" },
 }).start();
-
-mountBanner(consent, { privacyUrl: "/privacy", floatingButton: true });
 ```
 
-Load it **before any code that writes cookies**. In a bundle, put this in its own module and import that
-module first: a write made before `start()` is not intercepted (it is found and cleaned by the scan).
+Import this file **before any code that writes cookies**. Browse your site and read the console: each undeclared
+name gives one warning.
 
-### Start in observe mode
+### 2. Declare
 
-In the default `enforce` mode, everything refused that already exists is **deleted**, including cookies and
-storage entries of your own application that you have not declared. Run with `mode: "observe"` first, read
-the console warnings (or use `onDiscover`, or the scanner), declare what is yours, then remove the option.
+Add what is yours to `registry`. The [scanner](#scan-your-site) can write most of the list for you.
 
-Any element with `data-consent-open` reopens the preferences:
+### 3. Enforce
+
+Remove `mode: "observe"`. From now on, anything undeclared or refused is blocked **and deleted, including entries of
+your own application that you forgot to declare**. This is why step 1 comes first.
+
+### 4. Leave the door open
+
+Visitors can reopen their choices with the floating button. If you prefer your own link, on every page:
 
 ```html
 <button type="button" data-consent-open>Cookie preferences</button>
 ```
 
-Block your own tags until consent:
+and set `banner: { floatingButton: false }`.
 
-```html
-<script type="text/plain" data-consent="analytics" data-consent-vendor="Google Analytics"
-        data-src="https://www.googletagmanager.com/gtag/js?id=G-XXXX"></script>
-<iframe data-consent="marketing" data-consent-vendor="YouTube" data-src="https://www.youtube.com/embed/…"></iframe>
-```
+## Frameworks
 
-Inline scripts work too and keep their `nonce`. Scripts run one at a time, in document order. With
-`autoBlock` (on by default), scripts, iframes and images that JavaScript points at a host known from a
-signature or a declaration's `hosts` are held until consent.
-
-## Platforms
+Every adapter takes either options, or a consent you created yourself as above. **Creating it in your entry file is
+the strictest setup**: nothing can write a cookie before it starts.
 
 ### Plain HTML
 
 ```html
 <head>
-  <script src="/vendor/cookie-consent.iife.js"></script>
-  <script src="/consent.js"></script> <!-- const consent = CookieConsent.createConsent({…}).start(); -->
+  <script src="/js/cookie-consent.iife.js"></script>
+  <script src="/js/consent.js"></script>
 </head>
 ```
 
-In `consent.js`, call `CookieConsent.mountBanner(consent)` once the DOM is ready. See [`examples/`](examples/).
+```js
+// consent.js
+CookieConsent.createCookieConsent({
+  registry: [{ name: "_ga*", category: "analytics", vendor: "Google Analytics" }],
+}).start();
+```
 
 ### React
 
 ```jsx
-import { useConsent, ConsentGate } from "js-cookie-consent-auto-managed/react";
-import { consent } from "./consent";
+// main.jsx
+import { consent } from "./consent"; // first
+import { createRoot } from "react-dom/client";
+import { ConsentProvider } from "js-cookie-consent-auto-managed/react";
+import { App } from "./App";
 
-export function Map() {
-  const { status } = useConsent(consent);
+createRoot(document.getElementById("root")).render(
+  <ConsentProvider options={consent}>
+    <App />
+  </ConsentProvider>,
+);
+```
+
+```jsx
+import { ConsentGate, useCookieConsent } from "js-cookie-consent-auto-managed/react";
+
+export function Video() {
+  const { consent, allows } = useCookieConsent();
   return (
-    <ConsentGate consent={consent} category="functional" fallback={<button onClick={() => consent.open()}>Enable the map</button>}>
-      <TheMap />
-    </ConsentGate>
+    <>
+      <p>Statistics are {allows("analytics") ? "on" : "off"}</p>
+      <ConsentGate
+        category="marketing"
+        vendor="YouTube"
+        fallback={<button onClick={() => consent.open()}>Allow videos</button>}
+      >
+        <iframe src="https://www.youtube.com/embed/VIDEO_ID" title="Video" />
+      </ConsentGate>
+    </>
   );
 }
 ```
 
-`ConsentGate` only reads the choice: declare what the gated component writes in the registry, or the
-visitor is never asked about it.
+### Next.js
+
+```tsx
+// app/providers.tsx
+"use client";
+import type { ReactNode } from "react";
+import { ConsentProvider } from "js-cookie-consent-auto-managed/react";
+
+export function Providers({ children }: { children: ReactNode }) {
+  return <ConsentProvider options={{ banner: { privacyUrl: "/privacy" } }}>{children}</ConsentProvider>;
+}
+```
+
+Wrap the children of `app/layout.tsx` with it. Server rendering is safe: until the browser takes over, everything
+but "necessary" is refused.
 
 ### Vue
 
+```js
+// main.js
+import { consent } from "./consent"; // first
+import { createApp } from "vue";
+import { createConsentPlugin } from "js-cookie-consent-auto-managed/vue";
+import App from "./App.vue";
+
+createApp(App).use(createConsentPlugin(consent)).mount("#app");
+```
+
 ```vue
 <script setup>
-import { useConsent } from "js-cookie-consent-auto-managed/vue";
-import { consent } from "./consent";
-const state = useConsent(consent);
+import { useCookieConsent } from "js-cookie-consent-auto-managed/vue";
+const { consent, allows } = useCookieConsent();
 </script>
 
 <template>
-  <button @click="consent.open()">Cookies ({{ state.status }})</button>
+  <p v-if="allows('analytics')">Statistics are on</p>
+  <ConsentGate category="marketing" vendor="YouTube">
+    <iframe src="https://www.youtube.com/embed/VIDEO_ID" title="Video" />
+    <template #fallback><button @click="consent.open()">Allow videos</button></template>
+  </ConsentGate>
 </template>
+```
+
+### Nuxt
+
+```ts
+// plugins/cookie-consent.ts
+import { createConsentPlugin } from "js-cookie-consent-auto-managed/vue";
+
+export default defineNuxtPlugin((nuxtApp) => {
+  nuxtApp.vueApp.use(createConsentPlugin({ banner: { privacyUrl: "/privacy" } }));
+});
 ```
 
 ### Svelte
 
-`consent` follows the store contract, so no adapter is needed:
-
 ```svelte
 <script>
-  import { consent } from "./consent";
+  import { onMount } from "svelte";
+  import { createConsentStore } from "js-cookie-consent-auto-managed/svelte";
+
+  const consent = createConsentStore({ banner: { privacyUrl: "/privacy" } });
+  const analytics = consent.allows("analytics");
+  onMount(consent.start);
 </script>
 
-<button onclick={() => consent.open()}>Cookies ({$consent.status})</button>
+{#if $analytics}<p>Statistics are on</p>{/if}
 ```
 
 ### Angular
 
 ```ts
-import { Injectable, signal } from "@angular/core";
-import { consent } from "./consent";
+// main.ts
+import { bootstrapApplication } from "@angular/platform-browser";
+import { provideCookieConsent } from "js-cookie-consent-auto-managed/angular";
+import { AppComponent } from "./app.component";
 
-@Injectable({ providedIn: "root" })
-export class ConsentService {
-  readonly state = signal(consent.state);
-  constructor() {
-    consent.subscribe((s) => this.state.set(s));
-  }
-  open() { consent.open(); }
+bootstrapApplication(AppComponent, {
+  providers: [provideCookieConsent({ banner: { privacyUrl: "/privacy" } })],
+});
+```
+
+```ts
+import { Component } from "@angular/core";
+import { injectCookieConsent } from "js-cookie-consent-auto-managed/angular";
+
+@Component({ selector: "app-video", template: `@if (allowed()) { <p>Videos are on</p> }` })
+export class VideoComponent {
+  readonly allowed = injectCookieConsent().allows("marketing", "YouTube");
 }
 ```
 
-Import `./consent` first in `main.ts`.
+### Solid
 
-### Stimulus / Rails
+```jsx
+import { Show } from "solid-js";
+import { createConsentSignal } from "js-cookie-consent-auto-managed/solid";
+
+export function Statistics() {
+  const { allows } = createConsentSignal({ banner: { privacyUrl: "/privacy" } });
+  return <Show when={allows("analytics")}>Statistics are on</Show>;
+}
+```
+
+The adapter is written for Solid 2.
+
+### Rails, Stimulus and Turbo
+
+Copy `cookie-consent.esm.js` to `vendor/javascript/`, then:
+
+```ruby
+# config/importmap.rb
+pin "cookie-consent", to: "cookie-consent.esm.js"
+```
 
 ```js
-import "./consent"; // first
-import { Application, Controller } from "@hotwired/stimulus";
-import { createConsentController } from "js-cookie-consent-auto-managed/stimulus";
-import { consent } from "./consent";
-
-Application.start().register("consent", createConsentController(Controller, consent));
+// app/javascript/application.js
+import "consent" // first: the file of the quick start, importing from "cookie-consent"
 ```
 
-```erb
-<a href="#" data-controller="consent" data-action="consent#open">Cookies</a>
+The banner survives the page changes of Turbo. With a bundler, `js-cookie-consent-auto-managed/stimulus` also offers
+`createConsentController(Controller, consent)`, with the actions `open`, `acceptAll` and `refuseAll`.
+
+### Salesforce (LWC)
+
+[`salesforce/`](salesforce/README.md) holds a deployable project for Experience Cloud: the script as a static
+resource, and three Lightning web components (preferences button, content gate, events service). **It is covered by
+unit tests but has not been tried in a real Salesforce org yet**: follow its checklist in a sandbox first.
+
+### Anything else
+
+The script talks to other code through two events on `document`, with JSON text as `detail`:
+
+```js
+document.addEventListener("cookie-consent:change", (event) => {
+  const { status, allowed } = JSON.parse(event.detail); // allowed: { functional, analytics, marketing }
+});
+document.dispatchEvent(new CustomEvent("cookie-consent:command", { detail: JSON.stringify({ action: "open" }) }));
 ```
 
-The banner puts itself back when Turbo replaces `<body>`. Declare your session cookie (`_myapp_session` is
-already recognised).
+Actions: `open`, `close`, `acceptAll`, `refuseAll`, `save` (with `choices`), and `state`, which asks for a
+new `change` event.
 
-### Express
+## Declare your cookies
+
+```js
+{
+  name: "_ga*",                    // exact, or with * wildcards
+  kind: "cookie",                  // "cookie" (default), "local", "session", or an array
+  category: "analytics",           // "necessary", "functional", "analytics" or "marketing"
+  vendor: "Google Analytics",      // leave it out for your own cookies
+  purpose: { en: "Audience measurement", fr: "Mesure d’audience" }, // or a string
+  duration: "13 months",
+  hosts: ["google-analytics.com"], // third-party hosts to hold until consent
+  exempt: false                    // functional or analytics only, when the law exempts your use
+}
+```
+
+| Category | Needs consent | Who can use it |
+| --- | --- | --- |
+| `necessary` | no | only you, in `registry` |
+| `functional`, `analytics` | yes, unless you declare `exempt: true` | you, or a known vendor |
+| `marketing` | always | you, or a known vendor |
+| `unclassified` | refused, whatever the visitor answers | anything nobody has identified |
+
+**What happens to a new cookie?**
+
+1. It is seen, either while it is written (`document.cookie`, `cookieStore.set`, `setItem`) or by a scan of what exists.
+2. It is classified: your declaration, else a built-in vendor signature, else `unclassified`.
+3. It is listed in the preferences panel, and `onDiscover` is called once. Values are never kept, logged or sent.
+4. It is allowed, or blocked and deleted.
+5. If it comes from a new vendor in a category the visitor accepted or never saw, the banner comes back.
+
+A known session, security or load-balancing cookie gets a console hint suggesting `necessary`. It stays refused until
+you declare it.
+
+## Templates and theming
+
+| `template` | Look | Entrance |
+| --- | --- | --- |
+| `card` (default) | sober card in a corner | rises |
+| `bar` | strip across the bottom | slides up |
+| `glass` | translucent sheet | comes into focus |
+| `center` | in the middle of the screen | pops |
+| `paper` | warm note, for stories and children's sites | drops and settles |
+| `arcade` | hard pixels, for games | steps in |
+
+All of them support dark mode, phones and `prefers-reduced-motion`. "Reject all" and "Accept all" always share the
+same style, size and level: no template and no variable can make one stand out.
+
+Set any variable on `:root`:
+
+```css
+:root {
+  --consent-accent: #0b5d4b;
+  --consent-radius: 20px;
+  --consent-font: "Inter", sans-serif;
+  --consent-opacity: 85%;
+  --consent-blur: 12px;
+}
+```
+
+| Variable | Controls | Default (`card`) |
+| --- | --- | --- |
+| `--consent-surface` | background colour | white, dark grey in dark mode |
+| `--consent-text` | text colour | near black, near white in dark mode |
+| `--consent-accent` | buttons and switches | dark blue, light blue in dark mode |
+| `--consent-accent-text` | text on the buttons | white, dark blue in dark mode |
+| `--consent-border` | border colour | grey |
+| `--consent-border-width` | border width | `1px` |
+| `--consent-radius` | corners of the banner | `14px` |
+| `--consent-button-radius` | corners of the buttons | `9px` |
+| `--consent-opacity` | opacity of the banner background | `100%` |
+| `--consent-blur` | blur behind a transparent banner | `0px` |
+| `--consent-shadow` | shadow | `0 12px 40px rgb(0 0 0 / .22)` |
+| `--consent-backdrop` | veil behind the preferences panel | translucent black |
+| `--consent-font` | font family | `system-ui, sans-serif` |
+| `--consent-title-font` | font family of the titles | same as the text |
+| `--consent-font-size` | base text size | `15px` |
+| `--consent-space` | inner spacing | `20px` |
+| `--consent-width` | width of the banner | `440px` |
+| `--consent-offset` | distance to the edges of the screen | `16px` |
+| `--consent-duration` | length of the animation | `.4s` |
+| `--consent-easing` | rhythm of the animation | `cubic-bezier(.2, .9, .3, 1)` |
+| `--consent-z` | stacking order | `2147483000` |
+
+For more, style the parts (`banner`, `title`, `message`, `purposes`, `panel`, `backdrop`, `category`, `switch`,
+`privacy-link`, `button`, `accept`, `refuse`, `customize`, `save`, `close`, `floating-button`) or pass your own rules
+with `banner: { css: "…" }`:
+
+```css
+[data-consent-host]::part(button) { text-transform: uppercase; }
+```
+
+Check the contrast after changing colours, and keep refusing as visible as accepting.
+
+**Languages**: English, French, German, Spanish and Italian, chosen from the `lang` attribute of the page. Force one with
+`banner: { lang: "fr" }`, and replace any text with `banner: { texts: { message: "…" } }`.
+
+**Your own interface**: pass `banner: false` and call the [API](#api).
+
+Try everything live: clone the repository, run `npm install`, serve the folder with `npx serve .` and open `/examples/`.
+
+## Storage and your own endpoint
+
+The choice is kept in `localStorage`, under `cookie-consent`:
+
+```json
+{
+  "v": 1,
+  "at": 1798566400000,
+  "choices": { "analytics": true, "marketing": false },
+  "covered": ["analytics:Google Analytics", "marketing:YouTube"],
+  "id": "3f0c9c1e-6c0b-4a53-9a55-0a4f5a0b1a5e"
+}
+```
+
+`covered` lists what the visitor was asked about. `id` identifies the decision, not the person, and only exists when you
+use `endpoint` or `onConsent`.
+
+To keep the proof of consent on your side, give an endpoint. Each choice is sent there as JSON:
+
+```js
+createCookieConsent({
+  endpoint: "/api/consents",
+  // or, in detail:
+  endpoint: {
+    url: "/api/consents",
+    method: "POST",
+    headers: { "X-CSRF-Token": token },
+    credentials: "same-origin",
+    transform: (record) => ({ ...record, site: "shop" }),
+  },
+});
+```
+
+If your server is unreachable, busy (408, 429) or broken (5xx), the record waits in the browser and is sent again with
+the next page or choice. Other errors are reported on the console and not retried. A failure never blocks the visitor.
+The same record may arrive twice: use `id` as a unique key.
+
+Need the choice in server requests? Set `storage: "cookie"`. Need something else? Pass an object with synchronous `get`,
+`set` and `remove`.
+
+## Block third-party tags
+
+Scripts, iframes and images that JavaScript adds from a known third party are held until consent (`autoBlock`, on by
+default). Tags **written in your HTML** are requested before any script can act, so mark them:
+
+```html
+<script type="text/plain" data-consent="analytics" data-consent-vendor="Google Analytics"
+        data-src="https://www.googletagmanager.com/gtag/js?id=G-XXXX"></script>
+
+<iframe data-consent="marketing" data-consent-vendor="YouTube"
+        data-src="https://www.youtube.com/embed/VIDEO_ID" title="Video"></iframe>
+```
+
+Inline scripts work too and keep their `nonce`. They run in order, once.
+
+**Google Consent Mode**: forward the choice from `onChange`.
+
+```js
+window.dataLayer = window.dataLayer || [];
+function gtag() { dataLayer.push(arguments); }
+
+const signals = ({ analytics, marketing }) => {
+  const value = (granted) => (granted ? "granted" : "denied");
+  return {
+    analytics_storage: value(analytics),
+    ad_storage: value(marketing),
+    ad_user_data: value(marketing),
+    ad_personalization: value(marketing),
+  };
+};
+
+gtag("consent", "default", signals({}));
+createCookieConsent({ onChange: ({ choices }) => gtag("consent", "update", signals(choices)) }).start();
+```
+
+## Filter cookies on the server
+
+No script can see `HttpOnly` cookies. On an Express or Connect server, the middleware removes the ones the visitor has not
+accepted from your responses. It needs `storage: "cookie"` in the browser.
 
 ```js
 import express from "express";
 import { consentMiddleware } from "js-cookie-consent-auto-managed/server";
-import registry from "./consent.json" with { type: "json" };
 
 const app = express();
-app.use(consentMiddleware({ registry: registry.registry })); // before anything that sets cookies
+app.use(consentMiddleware({ registry })); // before anything that sets cookies
 ```
 
-It filters outgoing `Set-Cookie` headers, HttpOnly ones included, according to the visitor's choice. It
-needs `storage: "cookie"` (the default) in the browser, and every cookie your server depends on must be
-declared. `parseConsent(cookieHeader)` and `filterSetCookie(headers, { registry, consent })` are pure
-functions for other servers and edge runtimes.
+`parseConsent(cookieHeader)` and `filterSetCookie(headers, { registry, consent })` do the same for any other JavaScript
+server or edge function.
 
-## Registry
+## Scan your site
 
-```ts
-{
-  name: "_ga_*",                 // exact, or with * wildcards
-  kind: "cookie",                // "cookie" (default), "local", "session", or an array
-  category: "analytics",         // "necessary" | "functional" | "analytics" | "marketing"
-  vendor: "Google Analytics",
-  purpose: { fr: "Mesure d’audience", en: "Audience measurement" }, // or a string
-  duration: "13 months",
-  exempt: false,                 // functional/analytics only, when the law exempts your setup
-  hosts: ["google-analytics.com"] // matched by domain suffix, for autoBlock
-}
+The scanner opens your pages in Chromium and lists every cookie, `HttpOnly` and third-party ones included:
+
+```sh
+npm install -D playwright && npx playwright install chromium
+npx js-cookie-consent-auto-managed scan https://example.com https://example.com/shop --registry consent.json --write
 ```
 
-| Category | Consent needed |
-|---|---|
-| necessary | no |
-| functional, analytics | yes, unless you declare `exempt: true` |
-| marketing | always (`exempt` is ignored) |
-| unclassified | cannot be consented to: refused |
+| Option | Effect |
+| --- | --- |
+| `--registry <file>` | JSON file: `{ "registry": [], "toReview": [] }` |
+| `--write` | adds known vendors to `registry` and unknown names to `toReview`, never the other way round |
+| `--accept` | presses "Accept all" first, to see what loads after consent |
+| `--json` | machine-readable report |
+| `--key <name>` | your `storageKey`, if you changed it |
 
-Your declaration wins over the built-in signatures (`import { signatures } from "js-cookie-consent-auto-managed"`), which win
-over "unclassified". `consent.declare([...])` adds entries at run time.
-
-## How a new cookie is handled
-
-1. It is seen: on write (`document.cookie`, `cookieStore.set`, `setItem`) or by a scan (at start, on cookie
-   changes, when the tab becomes visible, and every 2 s in browsers without `cookieStore`).
-2. It is classified: declaration, else signature, else `unclassified`.
-3. It is listed in `consent.state.entries`, `onDiscover` fires once, and an unknown name logs one warning.
-   Only names are handled: **values are never kept, logged or reported**.
-4. It is treated: written if allowed, otherwise dropped (and deleted if it already exists).
-5. If it belongs to a new vendor in a category the visitor accepted or was never asked about, the banner
-   comes back. A refused category stays refused until the choice expires.
-
-For an unknown name, `entry.suggestion` may propose a category. It never changes the treatment.
+It exits with `1` when something is undeclared or was set before consent, so it can guard your CI. Scan a page in
+`observe` mode to build the list: in `enforce` mode, unknown cookies are already gone.
 
 ## API
 
 ```js
-consent.start(); consent.stop();           // stop() restores the native functions
-consent.state;                             // { status, choices, entries, needsPrompt, open }
-consent.subscribe(fn);                     // calls fn now and on changes; returns unsubscribe
-consent.allows("analytics", "Matomo");
-consent.acceptAll(); consent.refuseAll(); consent.save({ analytics: true }); consent.withdraw();
-consent.open(); consent.close();
-consent.whenAllowed("analytics", () => loadChart()); // once; returns cancel
+consent.start();                       // start detecting and blocking
+consent.stop();                        // stop, and restore the browser functions
+consent.state;                         // { status, choices, entries, needsPrompt, open }
+consent.subscribe((state) => {});      // now and on every change; returns unsubscribe
+consent.allows("analytics", "Matomo"); // the vendor is optional
+consent.whenAllowed("analytics", fn);  // once, now or later; returns cancel
+consent.acceptAll();
+consent.refuseAll();                   // also named withdraw()
+consent.save({ analytics: true });
+consent.open();                        // the preferences panel
+consent.close();
+consent.declare([{ name: "map", category: "functional" }]);
 ```
 
-Options: `registry`, `storage` (`"cookie"` default, `"local"`, or `{ get, set, remove }`), `storageKey`
-(`"js-cookie-consent-auto-managed"`), `maxAgeDays` (182, not extended by visits), `mode`, `autoBlock`, `reloadOnWithdraw`,
-`onDiscover`, `onConsent`, `onChange`, `now`.
+| Option | Default | Role |
+| --- | --- | --- |
+| `registry` | `[]` | your declarations |
+| `mode` | `"enforce"` | `"observe"` reports without blocking |
+| `banner` | `{}` | `template`, `lang`, `texts`, `privacyUrl`, `floatingButton`, `css`, or `false` |
+| `storage` | `"local"` | `"local"`, `"cookie"` or your own |
+| `storageKey` | `"cookie-consent"` | name of the stored choice |
+| `endpoint` | none | where to send choices |
+| `maxAgeDays` | `182` | days before asking again |
+| `revision` | `1` | increase it to ask everyone again |
+| `autoBlock` | `true` | hold known third-party resources |
+| `reloadOnWithdraw` | `false` | reload the page when consent is withdrawn |
+| `onDiscover(entry)` | none | a new name was seen |
+| `onConsent(record)` | none | the visitor chose |
+| `onChange(state)` | none | anything changed |
 
-The stored record is `{ v: 1, at, choices, covered, id? }`. `covered` lists the `category:vendor` pairs shown
-when the visitor chose. `id` is a random UUID, added only when you pass `onConsent`, so that you can keep
-proof of consent on your side.
+Everything is typed, and each option and method is documented in the types.
 
-## Scanner
+## GDPR and CNIL rules
 
-Page scripts cannot see HttpOnly or third-party cookies. The scanner can:
+| Rule | What the module does |
+| --- | --- |
+| No tracker before consent | blocks writes and third-party tags until the visitor accepts |
+| Refusing is as easy as accepting | same button, same level, one click |
+| Silence is a refusal | nothing is placed while the banner is unanswered; switches are off by default |
+| Consent is informed | purposes on the first screen; name, provider, purpose and duration in the panel |
+| Consent is specific | one choice per category; a new vendor asks again |
+| Withdrawing is as easy as giving | permanent button; refused cookies are deleted |
+| The choice is remembered | about six months for a refusal as for an acceptance, never extended by visits |
+| Consent can be proved | dated record with what was shown, sent to your endpoint |
+| Exemptions are limited | only you can declare one, never a guess |
 
-```sh
-npm install -D playwright && npx playwright install chromium
-npx consentinel scan https://example.com https://example.com/shop --registry consent.json
-```
-
-The file is `{ "registry": [...], "toReview": [] }`. `--write` adds recognised entries to `registry` and puts
-unknown ones in `toReview` with a suggestion; it never moves a guess into `registry`. `--accept` presses
-"Accept all" first; without it, anything needing consent is reported as a violation. `--json` gives a
-machine-readable report. Exit code: `0` clean, `1` unlisted entry or violation, `2` could not scan.
-
-```yaml
-- run: npx playwright install --with-deps chromium
-- run: npx consentinel scan http://localhost:3000 --registry consent.json
-```
-
-To build the list, scan a build running in `observe` mode: in `enforce` mode the module has already dropped
-the unknown writes, so the scanner cannot see them.
-
-## Theming
-
-The banner lives in a shadow root styled with a constructable stylesheet: no `<style>`, no `style`
-attribute, no `innerHTML`, no `eval`, so it works under a strict Content-Security-Policy.
-
-```css
-[data-consent-host] {
-  --consent-accent: #0b5d4b;
-  --consent-accent-fg: #fff;
-  --consent-bg: #fff;
-  --consent-fg: #111;
-  --consent-border: #767676;
-  --consent-radius: 4px;
-  --consent-font: Inter, sans-serif;
-  --consent-z: 9999;
-}
-[data-consent-host]::part(button) { text-transform: uppercase; }
-```
-
-Parts: `banner`, `panel`, `backdrop`, `category`, `switch`, `privacy-link`, `button`, `accept`, `refuse`,
-`customize`, `save`, `close`, `floating-button`. Keep "Accept all" and "Reject all" equally visible, and
-check contrast after changing colours.
-
-Texts are French or English after `<html lang>`, and each can be replaced:
-`mountBanner(consent, { lang: "fr", texts: { message: "…" } })`.
+Sources: the CNIL's
+[consolidated recommendation on cookies](https://cnil.fr/sites/default/files/2026-01/recommandation_cookies_consolidee.pdf)
+and [questions and answers](https://cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/FAQ) (both in French).
 
 ## Limits
 
+- **`HttpOnly` cookies and cookies of other domains** are invisible to page scripts. Use the middleware and the scanner.
+- Code that has already run cannot be unloaded: `reloadOnWithdraw: true` reloads the page.
+- `autoBlock` does not cover your initial HTML, elements created with `innerHTML`, `srcset`, CSS, `fetch` or
+  `sendBeacon`. Use `data-consent` markup, or load the tag from `whenAllowed`.
+- `localStorage.name = value` is not intercepted: the entry is removed by the next scan.
+- A cookie set on a path that is not a parent of the current page, or a partitioned one, may resist deletion.
 - Not covered: IndexedDB, Cache API, fingerprinting, cookies set inside iframes, IAB TCF, native apps.
-- HttpOnly and third-party cookies are invisible to page scripts: only the scanner and the server helpers
-  see them.
-- `autoBlock` cannot stop what is written in the initial HTML: it has been requested before any script runs.
-  Use the `data-consent` markup there. It also does not cover elements created through `innerHTML`,
-  `srcset`, CSS, `fetch` or `sendBeacon`.
-- Code already running cannot be unloaded. `reloadOnWithdraw: true` reloads the page on withdrawal.
-- `localStorage.name = value` is not intercepted; the entry is removed at the next scan.
-- A cookie set on a path that is not a parent of the current page, or a partitioned cookie, may not be
-  deletable from the page.
-- The choice is kept per host: subdomains each ask.
-- Signatures match by name. In particular any `_*_session` cookie is taken for a Rails session, hence
-  necessary. Declare the name yourself if it is something else.
-- `data-consent` markup is something your own code turns into scripts. With `'strict-dynamic'` in your CSP,
-  an HTML injection could use it to load a script: escape user content as you must anyway.
+- The choice is kept per origin: each subdomain asks.
+- `data-consent` markup becomes a script once accepted, so keep escaping user content as you must anyway.
+- Automated tests run in Chromium. Firefox, Safari and screen readers have not been tested yet.
+
+## FAQ
+
+### What is JS cookie consent auto-managed?
+
+A free, open source JavaScript module that manages cookie consent on a website. It finds the cookies the site really
+uses, asks the visitor, and enforces the answer by blocking and deleting cookies, not only by showing a banner.
+
+### How is it different from a simple cookie banner?
+
+A simple banner records an answer and leaves you to act on it. This module sits in front of `document.cookie`, the Cookie
+Store API and web storage, so a refused or unknown cookie is not written at all.
+
+### Does it delete cookies that were not accepted?
+
+Yes, at start, when consent is withdrawn and while the page is open. `HttpOnly` cookies need the server middleware.
+
+### What happens to a cookie it does not know?
+
+It is blocked, listed as unclassified and reported to the developer. "Accept all" does not allow it either, because the
+visitor could not be told what it does.
+
+### Does it work with Google Analytics, Matomo, Meta Pixel or YouTube?
+
+Yes. They are among about 40 vendors and platforms recognised by name and host. Any other can be declared in one line.
+
+### Can Matomo or another audience tool run without consent?
+
+Only if your setup meets the conditions of the exemption, which you must check with the CNIL or your authority. In that case,
+declare it with `exempt: true`.
+
+### Does it need a server or an account?
+
+No. Everything runs on your site. The endpoint is optional and is yours.
+
+### Does it work with a strict Content-Security-Policy?
+
+Yes: no inline style, no `eval`, no HTML injection. The banner lives in a shadow root, so your CSS and its CSS do not mix.
+
+### Does it slow the site down?
+
+It adds about 17 kB gzipped, with no network request of its own.
 
 ## En français
 
-Consentinel est un module de consentement aux cookies pour tout site JavaScript. Il détecte les cookies et
-entrées de stockage qu'une page tente d'écrire, les ajoute à la liste du site, les classe et applique la
-règle RGPD / ePrivacy correspondante. **La détection est automatique, l'exemption ne l'est jamais** : un nom
-inconnu est listé comme « non classé » et refusé.
+**JS cookie consent auto-managed** est un module JavaScript open source (licence MIT) de gestion du consentement aux
+cookies, pour tout site : React, Vue, Svelte, Angular, Solid, Rails, HTML simple ou Salesforce. Il détecte les nouveaux
+cookies, les classe, bloque et supprime ceux qui ne sont pas acceptés, et affiche un bandeau personnalisable pensé pour les
+règles du RGPD et de la CNIL : refuser est aussi simple qu'accepter, le choix est gardé six mois et reste modifiable.
+
+**Un cookie inconnu n'est jamais classé « nécessaire »** : il est refusé tant que vous ne l'avez pas déclaré. Les choix
+sont enregistrés dans le `localStorage` et, si vous le souhaitez, envoyés à votre propre endpoint.
 
 ```js
-import { createConsent, mountBanner } from "js-cookie-consent-auto-managed";
+import { createCookieConsent } from "js-cookie-consent-auto-managed";
 
-const consent = createConsent({
-  registry: [{ name: "_ga_*", category: "analytics", vendor: "Google Analytics" }],
+createCookieConsent({
   mode: "observe", // à retirer une fois vos propres cookies déclarés
+  registry: [{ name: "_ga*", category: "analytics", vendor: "Google Analytics" }],
+  banner: { template: "paper", privacyUrl: "/confidentialite" },
 }).start();
-mountBanner(consent);
 ```
 
-En mode `enforce` (par défaut), ce qui est refusé est supprimé, y compris vos propres entrées non déclarées :
-commencez par `observe`. Les boutons « Tout refuser » et « Tout accepter » ont la même présentation. Le
-module aide à la mise en conformité ; il ne la certifie pas.
+Commencez par `observe` : dans le mode normal, tout ce qui n'est pas déclaré est supprimé, y compris vos propres cookies.
+Le module aide à la mise en conformité ; il ne la certifie pas.
 
-## Development
+## Contributing
 
-```sh
-npm ci
-npm run typecheck && npm test
-npm run build && npm run smoke && npm run test:e2e
-```
-
-### Picking up the work
-
-`docs/design.md` holds the decisions and their reasons; read it before changing how an entry is treated. The rule
-that must survive any change: an unknown name is never exempted automatically.
-
-Open points: try Firefox, Safari and a screen reader; publish to npm (the name `consentinel` was free on 2026-12-29);
-compile the Svelte, Angular and Rails recipes. Vendor names were compared with the
-[Open Cookie Database](https://github.com/jkwakman/Open-Cookie-Database) on 2026-12-29, not with each vendor's documentation.
-`_GRECAPTCHA` is `functional`, not `necessary`, on purpose: a site that needs it for security must assess that and declare it.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [design notes](docs/design.md). Changes are listed in the
+[changelog](CHANGELOG.md).
 
 ## License
 

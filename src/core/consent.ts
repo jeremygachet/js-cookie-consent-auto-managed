@@ -17,6 +17,7 @@ function safe<T>(fn: ((arg: T) => void) | undefined, arg: T): void {
   }
 }
 
+/** A random UUID, also on pages served without HTTPS. */
 function randomId(): string {
   if (crypto.randomUUID) return crypto.randomUUID();
   // randomUUID needs a secure context.
@@ -27,6 +28,11 @@ function randomId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+/**
+ * Creates the consent engine, without any interface. Most sites want `createCookieConsent`, which adds the banner.
+ *
+ * Nothing happens before `start()`, nor on a server.
+ */
 export function createConsent(options: ConsentOptions = {}): Consent {
   const {
     storage = "local",

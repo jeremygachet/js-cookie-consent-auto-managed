@@ -1,11 +1,15 @@
 # Changelog
 
-## 0.1.0
+This project follows [Semantic Versioning](https://semver.org/).
 
-First version.
+## 1.0.0 (2026-12-29)
 
-- Detects cookie, `localStorage` and `sessionStorage` writes, lists and classifies them; unknown names are refused.
-- Consent record with expiry, per category and vendor; observe mode.
-- Blocks declared markup and known third-party hosts until consent.
-- Accessible banner and preferences panel (French and English), compatible with a strict CSP.
-- React, Vue and Stimulus adapters, Express/Connect middleware, `consentinel scan` for CI.
+First public version.
+
+- Detects writes to cookies, `localStorage` and `sessionStorage`, classifies them, blocks and deletes what is not accepted.
+- Unknown names are refused. A known technical cookie is only suggested as necessary: the site has to declare it.
+- Choices kept in local storage, with an optional endpoint that receives each one and retries after a failure.
+- Six animated templates, 21 CSS variables, light and dark, English, French, German, Spanish and Italian.
+- Adapters for React, Vue, Svelte, Angular, Solid and Stimulus, and Lightning web components for Salesforce.
+- Holds third-party scripts, iframes and images until consent.
+- Express/Connect middleware for `HttpOnly` cookies, and a scanner for CI.

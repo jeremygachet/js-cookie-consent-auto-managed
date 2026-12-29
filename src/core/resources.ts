@@ -1,6 +1,7 @@
 import type { Classification } from "./registry.js";
 import type { Category } from "./types.js";
 
+/** What the consent engine answers about third-party resources. */
 export interface ResourceHooks {
   byHost(host: string): Classification | undefined;
   allowed(c: Classification): boolean;
@@ -21,6 +22,7 @@ const hostOf = (url: string): string | undefined => {
   }
 };
 
+/** Holds third-party scripts, iframes and images until consent, and activates `data-consent` markup. */
 export function createResources(hooks: ResourceHooks) {
   const held = new Map<Target, { url: string; value: unknown; classification: Classification }>();
   const reported = new WeakSet<Element>();

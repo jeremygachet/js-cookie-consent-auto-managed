@@ -2,6 +2,7 @@ import { Registry } from "./core/registry.js";
 import { DEFAULT_KEY } from "./core/record.js";
 import type { Declaration, Kind } from "./core/types.js";
 
+/** A cookie or storage entry found by the browser. Its value is never read. */
 export interface Found {
   name: string;
   kind: Kind;
@@ -9,6 +10,7 @@ export interface Found {
   httpOnly?: boolean;
 }
 
+/** A found entry with what the registry knows about it. */
 export interface Item extends Found {
   category: string;
   vendor?: string;
@@ -20,6 +22,7 @@ export interface Item extends Found {
   requiresConsent: boolean;
 }
 
+/** An unknown entry waiting for a human. */
 export interface Review {
   name: string;
   kind: Kind;
@@ -27,11 +30,13 @@ export interface Review {
   suggestion?: string;
 }
 
+/** Content of the JSON file shared by the site and the scanner. */
 export interface RegistryFile {
   registry: Declaration[];
   toReview?: Review[];
 }
 
+/** Compares what a page left behind with the declarations. */
 export function analyze(found: Found[], declarations: Declaration[], options: { accept?: boolean; storageKey?: string }) {
   const registry = new Registry(declarations, options.storageKey ?? DEFAULT_KEY);
   const seen = new Set<string>();
@@ -63,6 +68,7 @@ export function analyze(found: Found[], declarations: Declaration[], options: { 
   };
 }
 
+/** 1 when something is unlisted or came before consent, so that a CI job fails. */
 export const exitCode = (unlisted: unknown[], violations: unknown[]): 0 | 1 => (unlisted.length || violations.length ? 1 : 0);
 
 /** Recognised entries go to `registry`; unknown ones only ever to `toReview`. */

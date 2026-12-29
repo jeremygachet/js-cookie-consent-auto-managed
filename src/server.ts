@@ -6,6 +6,7 @@ import type { ConsentRecord, Declaration } from "./core/types.js";
 
 export type { ConsentRecord, Declaration } from "./core/types.js";
 
+/** How the browser side stores the choice. Use the same values there. */
 export interface ParseOptions {
   storageKey?: string;
   maxAgeDays?: number;
@@ -14,6 +15,7 @@ export interface ParseOptions {
   now?: () => number;
 }
 
+/** Options of {@link filterSetCookie}. */
 export interface FilterOptions {
   registry: Declaration[];
   consent: ConsentRecord | null;
@@ -22,6 +24,7 @@ export interface FilterOptions {
   now?: () => number;
 }
 
+/** Result of a filter. `allowed` holds headers; the two others only hold names. */
 export interface FilterResult {
   /** `Set-Cookie` headers to send. */
   allowed: string[];
@@ -30,6 +33,7 @@ export interface FilterResult {
   unknown: string[];
 }
 
+/** Options of {@link consentMiddleware}. */
 export interface MiddlewareOptions extends ParseOptions {
   registry: Declaration[];
   mode?: "enforce" | "observe";
@@ -42,6 +46,7 @@ export function parseConsent(cookieHeader: string | undefined | null, options: P
   return parseRecord(decodeCookieValue(cookieHeader ?? "", storageKey), now(), maxAgeDays, revision);
 }
 
+/** Sorts headers. The cookie of the module and deletions always pass. */
 function filter(headers: string[], registry: Registry, consent: ConsentRecord | null, observe: boolean, now: number): FilterResult {
   const result: FilterResult = { allowed: [], blocked: [], unknown: [] };
   for (const header of headers) {
@@ -58,6 +63,7 @@ function filter(headers: string[], registry: Registry, consent: ConsentRecord | 
   return result;
 }
 
+/** Filters `Set-Cookie` headers according to the choice of the visitor. For servers without Express-like middleware. */
 export function filterSetCookie(setCookieHeaders: string | string[] | undefined, options: FilterOptions): FilterResult {
   const { registry, consent, storageKey = DEFAULT_KEY, mode, now = Date.now } = options;
   const headers = ([] as string[]).concat(setCookieHeaders ?? []);

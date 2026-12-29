@@ -3,6 +3,7 @@ import { hostMatches, nameMatches } from "./match.js";
 import { DEFAULT_MAX_AGE_DAYS, outboxKey } from "./record.js";
 import type { Category, Declaration, Kind, Lang, LocalizedText, Source, Suggestion } from "./types.js";
 
+/** What is known about a name. */
 export interface Classification {
   category: Category;
   vendor?: string;
@@ -31,6 +32,7 @@ function days(count: number): Record<Lang, string> {
 
 const CATEGORIES = ["necessary", "functional", "analytics", "marketing"];
 
+/** Where a declared entry lives: cookies unless told otherwise. */
 export const kindsOf = (d: Declaration): Kind[] => (d.kind ? ([] as Kind[]).concat(d.kind) : ["cookie"]);
 
 /** Exact patterns beat wildcard ones; among wildcards the most literal wins. */
@@ -40,10 +42,15 @@ const signatureRules = signatures.flatMap((s) =>
   s.patterns.map((pattern) => ({ pattern, signature: s, kinds: s.kinds ?? (["cookie"] as Kind[]) })),
 );
 
+/** Knows what each name is: the declarations of the site first, then the signatures, else unclassified. */
 export class Registry {
   readonly declarations: Declaration[] = [];
   readonly own: Declaration;
 
+  /**
+   * @param storageKey - Name of the record of the module, which is always necessary.
+   * @param maxAgeDays - How long that record lasts, shown to the visitor.
+   */
   constructor(declarations: Declaration[], storageKey: string, maxAgeDays = DEFAULT_MAX_AGE_DAYS) {
     this.own = {
       name: storageKey,
@@ -55,6 +62,7 @@ export class Registry {
     this.add(declarations);
   }
 
+  /** Adds declarations. Invalid ones are reported on the console and skipped or corrected. */
   add(declarations: Declaration[]): void {
     for (const d of declarations) {
       if (!d || typeof d.name !== "string" || !CATEGORIES.includes(d.category)) {
@@ -82,6 +90,7 @@ export class Registry {
     return name === this.own.name || name === outboxKey(this.own.name);
   }
 
+  /** Classifies a name. The most specific pattern wins. */
   classify(name: string, kind: Kind): Classification {
     if (this.isOwn(name)) return fromDeclaration(this.own);
     let best: Declaration | undefined;
@@ -114,6 +123,7 @@ export class Registry {
   }
 }
 
+/** Classification of an entry the site has declared. */
 export function fromDeclaration(d: Declaration): Classification {
   return {
     category: d.category,

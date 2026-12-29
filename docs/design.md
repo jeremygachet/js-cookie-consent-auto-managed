@@ -1,4 +1,4 @@
-# Consentinel : design
+# Design notes
 
 A framework-free consent module for any JavaScript site. It notices every cookie or storage entry a page
 tries to write, adds it to the site's list, classifies it, and applies the matching GDPR/ePrivacy rule.
@@ -10,26 +10,28 @@ Detection and listing are automatic. **Exemption never is.** A tracker nobody re
 
 | Category | Consent | How an entry gets there |
 |---|---|---|
-| necessary | no | declared by the site, or a well-known session/CSRF/load-balancer/payment-security signature |
+| necessary | no | declared by the site, and nothing else |
 | functional | yes, unless the site declares `exempt: true` | declared or signature |
 | analytics | yes, unless the site declares `exempt: true` | declared or signature |
 | marketing | always (`exempt` is ignored, with a warning) | declared or signature |
 | unclassified | cannot be consented to: refused | nothing matched |
 
-A heuristic may *suggest* a category and purpose for an unclassified entry. The suggestion is shown to the developer (console,
+A well-known session, CSRF, load-balancer or payment-security name is not exempted either: a name proves nothing about how a site uses it. It
+stays `unclassified`, with `necessary` as a suggestion. A heuristic may also *suggest* a category and purpose for an unclassified entry. The suggestion is shown to the developer (console,
 callback, scanner) and never changes the treatment. Precedence: site declaration > signature > unclassified.
 
 ## Package
 
 TypeScript, zero runtime dependency, ESM. Builds: `dist/index.js` (core + UI), per-adapter files, and
-`dist/cookie-consent.iife.js` (`window.CookieConsent`). `.d.ts` for all. Importing any entry in Node (SSR) must not touch
+`dist/cookie-consent.iife.js` (`window.CookieConsent`) and `dist/cookie-consent.esm.js` in one file each for pages without a bundler. `.d.ts` for all. Importing any entry in Node (SSR) must not touch
 `window`/`document`. Exports:
 
-- `consentinel`: `createConsent(options)`, `mountBanner(consent, uiOptions)`, `signatures`, types
-- `consentinel/react`, `/vue`: peers optional. `/stimulus` and Svelte need no peer: Svelte uses the store contract (`consent.subscribe(fn)`
-  calls fn at once and returns an unsubscribe); Angular is a README recipe
-- `consentinel/server`: pure functions for Node/edge servers
-- bin `consentinel`: the scanner
+- main entry: `createCookieConsent(options)` (engine, banner and document events in one object), `createConsent(options)` (engine alone),
+  `mountBanner(consent, uiOptions)`, `connectEvents(consent)`, `signatures`, types
+- `/react`, `/vue`, `/svelte`, `/angular`, `/solid`, `/stimulus`: thin adapters, all peers optional. Each takes options or a consent. It stops only
+  what it created. On a server and during hydration, everything but `necessary` is refused.
+- `/server`: pure functions for Node/edge servers
+- bin `js-cookie-consent-auto-managed`: the scanner
 
 ## Core API
 
@@ -43,8 +45,9 @@ interface Declaration { name: string            // exact, or with `*` wildcards
 
 const consent = createConsent({
   registry: Declaration[],
-  storage: "local" | "cookie" | StorageAdapter,  // {get(): string|null, set(v), remove()}; default "cookie"
-  storageKey: "js-cookie-consent-auto-managed", maxAgeDays: 182, 
+  storage: "local" | "cookie" | StorageAdapter,  // {get(): string|null, set(v), remove()}; default "local"
+  storageKey: "cookie-consent", maxAgeDays: 182, revision: 1,
+  endpoint: string | EndpointOptions,           // receives each choice
   mode: "enforce" | "observe",                  // observe: detects and reports, never blocks
   autoBlock: true,                              // known third-party hosts
   onDiscover(entry), onConsent(record), onChange(state),
@@ -63,7 +66,7 @@ consent.declare(declarations)      // add at run time; may re-prompt
 
 ### Consent record
 `{v:1, at, choices:{[category]:boolean}, covered:["analytics:Google",…], id?}`. `covered` lists the `category:vendor` pairs shown at the time of
-the choice. `id` (random UUID) only when `onConsent` is given, so a site can keep proof. Expired after `maxAgeDays`; the clock is not extended by visits.
+the choice. `id` (random UUID) only when `onConsent` or `endpoint` is given, so a site can keep proof. Expired after `maxAgeDays`; the clock is not extended by visits.
 Invalid or tampered JSON is treated as no choice. Storage that throws falls back to memory.
 
 - No choice = refusal. Nothing requiring consent = no prompt at all.
@@ -71,6 +74,10 @@ Invalid or tampered JSON is treated as no choice. Storage that throws falls back
 - A pair not covered: if that category was accepted, or never asked, `needsPrompt` becomes true again (new purpose or vendor). If the category was refused,
   the refusal stands and the visitor is not asked again until expiry.
 - Another tab changing the choice (`storage` event) is applied here.
+
+### Endpoint
+Each record is queued in local storage (`<storageKey>-outbox`, 20 at most), then sent as JSON with `keepalive`. Network errors, 408, 429 and 5xx keep it for
+the next page or choice; other errors drop it with a console error. The visitor never waits for it. Two tabs may send the same record: `id` is the unique key.
 
 ### Detection (guard)
 1. Patches: `Document.prototype.cookie` setter, `Storage.prototype.setItem` (tell local from session by identity),
@@ -92,28 +99,35 @@ Cookie deletion tries no domain and each parent domain (`.a.b.c`, `.b.c`), and p
 Withdrawal deletes entries of the refused categories and fires `onChange`. Code already running can't be unloaded: option `reloadOnWithdraw` (default false).
 
 ## UI (`mountBanner`)
-Custom element-free: a host div with an open shadow root and `adoptedStyleSheets` (works under strict CSP; no inline style attribute, no innerHTML). Themed with CSS variables
-`--consent-*` and `::part()`. Texts `fr` and `en`, language from `<html lang>`, every text can be overridden by `texts`.
+Custom element-free: a host div with an open shadow root and `adoptedStyleSheets` (works under strict CSP; no inline style attribute, no innerHTML). Themed with templates,
+CSS variables `--consent-*` and `::part()`. Texts in English, French, German, Spanish and Italian, language from `<html lang>`, every text can be overridden by `texts`.
 - First layer: what and why in one sentence, optional privacy link, **Tout refuser** and **Tout accepter** with the same style, size and level, and "Choisir".
 - Panel: one switch per category *that has entries*, off by default; necessary shown as always active; under each, a table of entries (name, vendor, purpose, duration). Unclassified ones listed as "blocked". Refuse all / accept all / save.
+- A template only sets `--t-*` defaults and a little layout. The site's `--consent-*` variables always win, whatever the template. Refuse and accept share
+  one class, so that no template or variable can make one stand out.
 - WCAG 2.1 AA: region with label, panel is `<dialog>`-like with focus trap, Escape closes without choosing, focus returned, real checkboxes, 44px targets, contrast, reduced motion, no page blocking on layer one.
-- Reopen: any element with `data-consent-open`, delegated click. Optional `floatingButton`.
+- Reopen: any element with `data-consent-open`, delegated click. A `floatingButton`, on by default because withdrawing must stay as easy as accepting.
 - Not the site's own choice of pages: `mountBanner` returns `{destroy()}`; safe to call again (Turbo replaces the body: remounts if the host has left the document, via `turbo:load`-agnostic MutationObserver on documentElement childList).
 
-## Server (`consentinel/server`)
+## Events and Salesforce
+`cookie-consent:change` and `cookie-consent:command` on `document` let isolated code follow and drive the consent. Their `detail` is JSON text, because
+Lightning Web Security may turn an object that crosses a sandbox into `null`. A Lightning web component cannot see the cookies of the page, so the
+engine runs as a page script and the components in `salesforce/` only exchange these events.
+
+## Server (`/server`)
 `parseConsent(cookieHeader, options)`, `filterSetCookie(setCookieHeaders, {registry, consent})` → `{allowed, blocked, unknown}`, and `consentMiddleware(options)` (Express/Connect style) which filters `Set-Cookie`, HttpOnly included, which no browser script can see. Needs `storage: "cookie"`.
 
-## Scanner (`npx consentinel scan <url…> --registry consent.json [--write] [--json] [--accept]`)
+## Scanner (`npx js-cookie-consent-auto-managed scan <url…> --registry consent.json [--write] [--json] [--accept]`)
 Playwright (optional peer, clear message when missing). Opens each page in a clean context, collects all cookies (HttpOnly and third-party) plus local/session storage and compares with the registry.
 `--write` adds recognised ones, with category; unknown ones go into a separate `toReview` list with the suggestion, never into `registry`. File: `{ "registry": Declaration[], "toReview": [] }`.
 Exit 1 if there is an unlisted entry, for CI. Without `--accept`, an entry requiring consent found before any choice is reported as a violation (exit 1).
 
 ## Signatures
-Roughly 40 vendors, only ones whose cookie names are publicly documented: Google Analytics/Ads, Meta, Matomo (`_pk_*`: analytics, not exempt by default), Hotjar, Clarity, TikTok, LinkedIn, Pinterest, X, Bing, Snapchat, HubSpot, Intercom, Crisp, Segment, Mixpanel, Amplitude, PostHog, Plausible (no cookie), YouTube, Vimeo, Stripe (`__stripe_mid/sid`, fraud: necessary),
-Cloudflare (`__cf_bm`, `cf_clearance`), frameworks' sessions and CSRF (PHPSESSID, JSESSIONID, connect.sid, laravel_session, XSRF-TOKEN, csrftoken, sessionid, `_*_session`, next-auth…). Each: patterns, hosts, category, vendor, purpose fr/en.
+Roughly 40 vendors, only ones whose cookie names are publicly documented: Google Analytics/Ads, Meta, Matomo (`_pk_*`: analytics, not exempt by default), Hotjar, Clarity, TikTok, LinkedIn, Pinterest, X, Bing, Snapchat, HubSpot, Intercom, Crisp, Segment, Mixpanel, Amplitude, PostHog, Plausible (no cookie), YouTube, Vimeo, Stripe (`__stripe_mid/sid`, fraud: `necessary` suggested),
+Cloudflare (`__cf_bm`, `cf_clearance`), frameworks' sessions and CSRF (PHPSESSID, JSESSIONID, connect.sid, laravel_session, XSRF-TOKEN, csrftoken, sessionid, `_*_session`, next-auth…). Each: patterns, hosts, category, vendor, purpose in the five languages. `_GRECAPTCHA` is `functional`, not `necessary`, on purpose: a site that needs it for security must assess that and declare it.
 
 ## Out of scope, to state in the README
 IndexedDB, Cache API, fingerprinting, iframes' own cookies, IAB TCF, native apps. HttpOnly and third-party cookies are invisible to page scripts: scanner and server only. The module helps with compliance and does not certify it.
 
 ## Tests
-Vitest + happy-dom or jsdom for the core; Playwright (Chromium) end to end on small fixture servers, with a strict CSP and an HttpOnly cookie; axe-core on both layers.
+Vitest + jsdom for the core and the adapters, every line and branch covered; Playwright (Chromium) end to end on small fixture servers, with a strict CSP and an HttpOnly cookie; axe-core on both layers of every template.

@@ -4,12 +4,19 @@ import type { Kind } from "./types.js";
 /** Says whether a write may happen. Only the name ever reaches it. */
 export type Decide = (name: string, kind: Kind) => boolean;
 
+/** The installed patches. */
 export interface Guard {
   /** The cookie setter found before patching: used for deletions. */
   writeCookie(cookie: string): void;
   restore(): void;
 }
 
+/**
+ * Puts `decide` in front of every write to cookies and web storage. Deletions always pass.
+ *
+ * @param decide - Says whether a write may happen.
+ * @param now - Clock, used to recognise a cookie written with a past date, which is a deletion.
+ */
 export function installGuard(decide: Decide, now: () => number): Guard {
   let active = true;
   const undo: (() => void)[] = [];

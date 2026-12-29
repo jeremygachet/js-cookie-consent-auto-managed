@@ -29,14 +29,10 @@ await build({
   banner: { js: "#!/usr/bin/env node" },
 });
 
-await build({
-  ...common,
-  entryPoints: ["src/index.ts"],
-  outfile: "dist/cookie-consent.iife.js",
-  format: "iife",
-  globalName: "CookieConsent",
-  minify: true,
-});
+// One file each, for pages without a bundler: a global for script tags, a module for import maps.
+for (const [format, options] of [["iife", { globalName: "CookieConsent" }], ["esm", {}]]) {
+  await build({ ...common, entryPoints: ["src/index.ts"], outfile: `dist/cookie-consent.${format}.js`, format, minify: true, ...options });
+}
 
 execFileSync("npx", ["tsc", "-p", "tsconfig.build.json"], { stdio: "inherit" });
 chmodSync("dist/cli.js", 0o755);

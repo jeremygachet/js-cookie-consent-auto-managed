@@ -1,15 +1,20 @@
 import { cookieAttributes } from "./cookies.js";
 import type { Category, ConsentCategory, ConsentRecord, StorageAdapter } from "./types.js";
 
+/** The categories a visitor can accept or refuse, in the order they are shown. */
 export const CONSENT_CATEGORIES: ConsentCategory[] = ["functional", "analytics", "marketing"];
+/** Name under which the choice is stored. */
 export const DEFAULT_KEY = "cookie-consent";
+/** Six months, the time the CNIL recommends to keep a choice, refusals included. */
 export const DEFAULT_MAX_AGE_DAYS = 182;
 /** Where records wait when the endpoint of the site cannot be reached. */
 export const outboxKey = (storageKey: string): string => `${storageKey}-outbox`;
 const DAY = 86400000;
 
+/** What the visitor is asked about: a category for one vendor. */
 export const pairOf = (category: Category, vendor?: string): string => `${category}:${vendor ?? ""}`;
 
+/** The rule for one entry: exempt, or its category accepted while its vendor was on the list. */
 export function isAllowed(
   c: { category: Category; vendor?: string; exempt: boolean },
   record: ConsentRecord | null,
@@ -40,6 +45,7 @@ export function parseRecord(raw: string | null | undefined, now: number, maxAgeD
   }
 }
 
+/** Value of one cookie in a `Cookie` header. Anything malformed gives `null`. */
 export function decodeCookieValue(header: string, key: string): string | null {
   for (const part of header.split(";")) {
     const eq = part.indexOf("=");
@@ -54,6 +60,7 @@ export function decodeCookieValue(header: string, key: string): string | null {
   return null;
 }
 
+/** Turns the `storage` option into an adapter. */
 export function resolveStorage(storage: "local" | "cookie" | StorageAdapter, key: string, maxAgeDays: number): StorageAdapter {
   if (typeof storage === "object") return storage;
   if (storage === "local") {

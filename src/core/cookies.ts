@@ -1,3 +1,4 @@
+/** What matters in a cookie being written. The value is not kept. */
 export interface CookieWrite {
   name: string;
   deletion: boolean;
@@ -21,6 +22,7 @@ export function parseCookieWrite(input: string, now: number): CookieWrite {
   return { name, deletion };
 }
 
+/** Names found in a `Cookie` header or in `document.cookie`. */
 export function cookieNames(header: string): string[] {
   const names: string[] = [];
   for (const part of header.split(";")) {
@@ -49,6 +51,7 @@ export function deletionTargets(hostname: string, pathname: string): { domains: 
   return { domains, paths };
 }
 
+/** Attributes of the cookie that holds the choice. */
 export const cookieAttributes = (maxAge: number, secure: boolean): string =>
   `; max-age=${maxAge}; path=/; SameSite=Lax${secure ? "; Secure" : ""}`;
 

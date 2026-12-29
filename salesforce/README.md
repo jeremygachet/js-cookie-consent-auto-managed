@@ -42,8 +42,8 @@ npm run build
 node scripts/salesforce.mjs
 ```
 
-Or, without building, take `cookie-consent.iife.js` from the `dist` folder of the published npm package
-`js-cookie-consent-auto-managed` and save it as
+Or, if the package is already installed in a project, copy
+`node_modules/js-cookie-consent-auto-managed/dist/cookie-consent.iife.js` to
 `salesforce/force-app/main/default/staticresources/cookieConsent.js`.
 
 ### 2. Set your options
