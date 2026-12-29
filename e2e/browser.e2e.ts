@@ -23,7 +23,7 @@ afterAll(async () => {
 beforeEach(async () => {
   fixture.requests.length = 0;
   errors = [];
-  context = await browser.newContext();
+  context = await browser.newContext({ reducedMotion: "reduce" });
   page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !m.text().includes("404") && errors.push(m.text()));

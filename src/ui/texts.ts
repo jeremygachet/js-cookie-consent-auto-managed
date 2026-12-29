@@ -2,7 +2,7 @@ import type { Lang } from "../core/types.js";
 
 const en = {
   label: "Cookie consent",
-  message: "We use cookies and similar storage to run this site and, with your agreement, for the purposes you can choose.",
+  message: "We use cookies and similar storage to run this site and, with your agreement, for the purposes below. You can change your mind at any time.",
   privacy: "Privacy policy",
   accept: "Accept all",
   refuse: "Reject all",
@@ -33,7 +33,7 @@ export type Texts = typeof en;
 
 const fr: Texts = {
   label: "Consentement aux cookies",
-  message: "Nous utilisons des cookies et des stockages similaires pour faire fonctionner ce site et, avec votre accord, pour les finalités de votre choix.",
+  message: "Nous utilisons des cookies et des stockages similaires pour faire fonctionner ce site et, avec votre accord, pour les finalités ci-dessous. Vous pouvez changer d’avis à tout moment.",
   privacy: "Politique de confidentialité",
   accept: "Tout accepter",
   refuse: "Tout refuser",

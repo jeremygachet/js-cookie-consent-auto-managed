@@ -89,5 +89,11 @@
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
     "vue": "^3.5.48"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeremygachet/consentinel.git"
+  },
+  "homepage": "https://github.com/jeremygachet/consentinel#readme",
+  "bugs": "https://github.com/jeremygachet/consentinel/issues"
 }

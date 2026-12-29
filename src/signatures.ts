@@ -47,7 +47,8 @@ export const signatures: Signature[] = [
   sig("Cloudflare", "necessary", ["__cf_bm", "cf_clearance", "__cfruid", "_cfuvid"], [], ...SECURITY),
   sig("AWS load balancer", "necessary", ["AWSALB", "AWSALBCORS", "AWSALBTG", "AWSALBTGCORS", "AWSELB"], [], "Répartition de charge", "Load balancing"),
   sig("Azure App Service", "necessary", ["ARRAffinity", "ARRAffinitySameSite"], [], "Répartition de charge", "Load balancing"),
-  sig("Google reCAPTCHA", "necessary", ["_GRECAPTCHA"], [], ...SECURITY, both),
+  // Not "necessary": the CNIL has sanctioned sites using reCAPTCHA without consent.
+  sig("Google reCAPTCHA", "functional", ["_GRECAPTCHA"], [], ...SECURITY, both),
   sig("PHP", "necessary", ["PHPSESSID"], [], ...SESSION),
   sig("Java", "necessary", ["JSESSIONID"], [], ...SESSION),
   sig("ASP.NET", "necessary", ["ASP.NET_SessionId", ".AspNetCore.Session", ".AspNetCore.Antiforgery.*"], [], ...SESSION),
@@ -57,9 +58,7 @@ export const signatures: Signature[] = [
   sig("Django CSRF", "necessary", ["csrftoken"], [], ...CSRF),
   sig("Django", "necessary", ["sessionid"], [], ...SESSION),
   sig("Ruby on Rails", "necessary", ["_*_session"], [], ...SESSION),
-  sig("Symfony", "necessary", ["symfony"], [], ...SESSION),
   sig("Auth.js / NextAuth", "necessary", ["next-auth.*", "__Secure-next-auth.*", "__Host-next-auth.*", "authjs.*", "__Secure-authjs.*", "__Host-authjs.*"], [], "Authentification", "Authentication"),
   sig("WordPress", "necessary", ["wordpress_logged_in_*", "wordpress_sec_*", "wordpress_test_cookie"], [], ...SESSION),
   sig("WooCommerce", "necessary", ["woocommerce_cart_hash", "woocommerce_items_in_cart", "wp_woocommerce_session_*"], [], "Panier d’achat", "Shopping basket"),
-  sig("PayPal", "necessary", ["ts_c", "x-pp-s"], [], ...FRAUD),
 ];

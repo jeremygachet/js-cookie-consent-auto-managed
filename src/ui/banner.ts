@@ -66,11 +66,13 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
 
   const message = h("p", {}, t.message, " ");
   if (options.privacyUrl) message.append(h("a", { href: options.privacyUrl, part: "privacy-link" }, t.privacy));
+  // The purposes asked for are stated on the first layer, before any choice.
+  const purposes = h("ul", { part: "purposes", class: "purposes" });
   const customize = button("customize", "secondary", t.customize, () => consent.open());
   const banner = h(
     "section",
     { part: "banner", class: "surface banner", role: "region", "aria-label": t.label },
-    message,
+    h("div", { class: "words" }, message, purposes),
     h(
       "div",
       { class: "actions" },
@@ -102,6 +104,14 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
   const floating = button("floating-button", "floating", t.reopen, () => consent.open());
   shadow.append(banner, backdrop, floating);
   backdrop.hidden = true;
+
+  let asked = "";
+  function renderPurposes(state: ConsentState): void {
+    const categories = (["functional", "analytics", "marketing"] as const).filter((c) => state.entries.some((e) => e.category === c && !e.exempt));
+    if (categories.join() === asked) return;
+    asked = categories.join();
+    purposes.replaceChildren(...categories.map((c) => h("li", {}, h("strong", {}, t[c]), lang === "fr" ? "\u00a0: " : ": ", t[`${c}Help`])));
+  }
 
   let rendered = "";
   function renderList(state: ConsentState): void {
@@ -148,6 +158,7 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
     banner.hidden = !state.needsPrompt || state.open;
     floating.hidden = !options.floatingButton || state.needsPrompt || state.open;
     backdrop.hidden = !state.open;
+    renderPurposes(state);
     if (state.open) renderList(state);
     if (state.open && !isOpen) dialog.focus();
     if (!state.open && isOpen) {

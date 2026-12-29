@@ -34,6 +34,11 @@ describe("first layer", () => {
     expect(consent.state.choices.analytics).toBe(true);
     expect(layer().hidden).toBe(true);
   });
+  it("states the purposes asked for, and only those", () => {
+    setup();
+    const purposes = [...q('[part="purposes"]').children].map((li) => li.textContent);
+    expect(purposes).toEqual(["Analytics: Measure how the site is used."]);
+  });
   it("stays hidden when nothing needs consent", () => {
     mountBanner(make({}).start());
     expect(layer().hidden).toBe(true);

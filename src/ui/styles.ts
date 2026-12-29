@@ -19,6 +19,7 @@ export const css = `
   box-shadow: 0 8px 32px rgba(0, 0, 0, .25);
 }
 p { margin: 0 0 12px; }
+.purposes { margin: 0; padding-left: 20px; }
 a { color: inherit; text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 button {
