@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cookieAttributes, cookieNames, deleteCookie, deletionTargets, parseCookieWrite } from "../src/core/cookies.js";
+import { cookieAttributes, cookieNames, deleteCookie, deletionTargets, parseCookieDate, parseCookieWrite } from "../src/core/cookies.js";
 
 const NOW = Date.parse("2026-01-01T00:00:00Z");
 
@@ -39,4 +39,15 @@ describe("prefixed names", () => {
     expect(written.length).toBeGreaterThan(0);
     expect(written.every((c) => c.endsWith("; Secure"))).toBe(true);
   });
+});
+
+describe("parseCookieDate", () => {
+  const at = Date.UTC(1994, 10, 6, 8, 49, 37);
+  it.each(["Sun, 06 Nov 1994 08:49:37 GMT", "Sunday, 06-Nov-94 08:49:37 GMT", "Sun Nov  6 08:49:37 1994", "Sun Nov 06 1994 08:49:37 GMT+0000"])(
+    "reads %s", (value) => expect(parseCookieDate(value)).toBe(at));
+  it("reads two-digit years of this century", () => {
+    expect(parseCookieDate("06 Nov 30 08:49:37")).toBe(Date.UTC(2030, 10, 6, 8, 49, 37));
+  });
+  it.each(["", "0", "-1", "1970-01-01T00:00:00Z", "Nov 08:49:37", "32 Nov 1994 08:49:37", "0 Nov 1994 08:49:37", "6 Nov 1500 08:49:37", "6 Nov 1994 24:49:37", "6 Nov 1994 08:60:37", "6 Nov 1994 08:49:60"])(
+    "ignores %j, as browsers do", (value) => expect(parseCookieDate(value)).toBeUndefined());
 });

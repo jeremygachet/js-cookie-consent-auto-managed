@@ -158,7 +158,9 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
       if (category === "necessary") head.append(h("span", {}, t.alwaysActive));
       else if (category !== "unclassified" && entries.some((e) => !e.exempt)) {
         const input = h("input", { type: "checkbox", part: "switch", "aria-labelledby": `h-${category}`, "aria-describedby": `d-${category}`, "data-category": category });
-        input.checked = pending.get(category) ?? state.choices[category] === true;
+        // Off as soon as one vendor of the category has not been accepted, so that a new one is never pre-ticked.
+        const accepted = state.entries.every((e) => e.category !== category || e.exempt || consent.allows(category, e.vendor));
+        input.checked = pending.get(category) ?? accepted;
         input.addEventListener("change", () => pending.set(category, input.checked));
         head.append(h("label", { class: "switch" }, input));
       } else if (category !== "unclassified") head.append(h("span", {}, t.alwaysActive));

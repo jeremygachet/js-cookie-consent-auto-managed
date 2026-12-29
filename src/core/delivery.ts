@@ -46,13 +46,21 @@ export function createDelivery(storageKey: string, endpoint: string | EndpointOp
 
   /** Returns `false` when the record must stay in the queue. */
   async function post(record: ConsentRecord): Promise<boolean> {
+    let body: string;
+    try {
+      body = JSON.stringify(options.transform ? options.transform(record) : record);
+    } catch (error) {
+      // It would fail again: keeping the record would block the next ones.
+      console.error("[cookie-consent] `transform` threw, a consent record was not sent:", error);
+      return true;
+    }
     try {
       const response = await fetch(options.url, {
         method: options.method ?? "POST",
         headers: { "Content-Type": "application/json", ...options.headers },
         credentials: options.credentials ?? "same-origin",
         keepalive: true,
-        body: JSON.stringify(options.transform ? options.transform(record) : record),
+        body,
       });
       if (isTemporary(response.status)) return false;
       if (!response.ok) {

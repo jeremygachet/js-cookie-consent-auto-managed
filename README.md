@@ -70,10 +70,17 @@ export const consent = createCookieConsent({
   registry: [
     { name: "shop_session", category: "necessary", purpose: "Keeps you signed in" },
     { name: "_ga*", category: "analytics", vendor: "Google Analytics", duration: "13 months" },
+    {
+      name: "VISITOR_INFO1_LIVE", category: "marketing", vendor: "YouTube", duration: "6 months",
+      purpose: "Plays embedded videos", hosts: ["youtube.com"],
+    },
   ],
   banner: { template: "card", privacyUrl: "/privacy" },
 }).start();
 ```
+
+**Only what is declared or seen can be accepted.** If a part of your page waits for consent, as the videos below do, declare
+its vendor: nothing else can tell the module to ask about it.
 
 Import this file **before any code that writes cookies**. Browse your site and read the console: each undeclared
 name gives one warning.
@@ -99,7 +106,7 @@ and set `banner: { floatingButton: false }`.
 
 ## Frameworks
 
-Every adapter takes either options, or a consent you created yourself as above. **Creating it in your entry file is
+Every adapter takes either options, or a consent you created yourself as above. The short examples leave out `registry`; yours needs it. **Creating it in your entry file is
 the strictest setup**: nothing can write a cookie before it starts.
 
 ### Plain HTML
@@ -267,6 +274,7 @@ Copy `cookie-consent.esm.js` to `vendor/javascript/`, then:
 ```ruby
 # config/importmap.rb
 pin "cookie-consent", to: "cookie-consent.esm.js"
+pin "consent" # app/javascript/consent.js
 ```
 
 ```js
@@ -341,7 +349,7 @@ you declare it.
 | `paper` | warm note, for stories and children's sites | drops and settles |
 | `arcade` | hard pixels, for games | steps in |
 
-All of them support dark mode, phones and `prefers-reduced-motion`. "Reject all" and "Accept all" always share the
+All of them support dark mode (tell the browser that your site does, with `:root { color-scheme: light dark; }`), phones and `prefers-reduced-motion`. "Reject all" and "Accept all" always share the
 same style, size and level: no template and no variable can make one stand out.
 
 Set any variable on `:root`:
@@ -474,8 +482,8 @@ createCookieConsent({ onChange: ({ choices }) => gtag("consent", "update", signa
 
 ## Filter cookies on the server
 
-No script can see `HttpOnly` cookies. On an Express or Connect server, the middleware removes the ones the visitor has not
-accepted from your responses. It needs `storage: "cookie"` in the browser.
+No script can see `HttpOnly` cookies. On an Express or Connect server, the middleware removes from your responses the cookies
+the visitor has not accepted, and expires the ones the browser still sends back (those set on the path `/`). It needs `storage: "cookie"` in the browser.
 
 ```js
 import express from "express";
@@ -566,8 +574,9 @@ and [questions and answers](https://cnil.fr/fr/cookies-et-autres-traceurs/regles
 - **`HttpOnly` cookies and cookies of other domains** are invisible to page scripts. Use the middleware and the scanner.
 - Code that has already run cannot be unloaded: `reloadOnWithdraw: true` reloads the page.
 - `autoBlock` does not cover your initial HTML, elements created with `innerHTML`, `srcset`, CSS, `fetch` or
-  `sendBeacon`. Use `data-consent` markup, or load the tag from `whenAllowed`.
+  `sendBeacon`. Use `data-consent` markup, or load the tag from `whenAllowed` and declare its vendor.
 - `localStorage.name = value` is not intercepted: the entry is removed by the next scan.
+- On plain HTTP without the Cookie Store API, cookies are checked every two seconds in addition to each write.
 - A cookie set on a path that is not a parent of the current page, or a partitioned one, may resist deletion.
 - Not covered: IndexedDB, Cache API, fingerprinting, cookies set inside iframes, IAB TCF, native apps.
 - The choice is kept per origin: each subdomain asks.

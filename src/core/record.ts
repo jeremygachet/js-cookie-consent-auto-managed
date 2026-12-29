@@ -96,11 +96,20 @@ export function createStore(adapter: StorageAdapter): StorageAdapter {
     },
     set(value) {
       memory = value;
-      try {
+      const write = () => {
         adapter.set(value);
-        if (adapter.get() !== value) broken = true;
+        return adapter.get() === value;
+      };
+      try {
+        broken = !write();
       } catch {
-        broken = true;
+        // Full, probably: the former choice must not outlive this one.
+        try {
+          adapter.remove();
+          broken = !write();
+        } catch {
+          broken = true;
+        }
       }
     },
     remove() {

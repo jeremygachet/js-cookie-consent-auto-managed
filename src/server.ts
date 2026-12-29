@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { parseCookieWrite } from "./core/cookies.js";
+import { cookieNames, deleteCookie, parseCookieWrite } from "./core/cookies.js";
 import { DEFAULT_KEY, DEFAULT_MAX_AGE_DAYS, decodeCookieValue, isAllowed, parseRecord } from "./core/record.js";
 import { Registry } from "./core/registry.js";
 import type { ConsentRecord, Declaration } from "./core/types.js";
@@ -71,7 +71,7 @@ export function filterSetCookie(setCookieHeaders: string | string[] | undefined,
 }
 
 /** Takes `Set-Cookie` out of the headers argument of `writeHead`, in any of its forms. */
-function extract(headers: unknown): { rest: unknown; cookies: string[] } {
+function extract(headers: object): { rest: unknown; cookies: string[] } {
   const cookies: string[] = [];
   const isCookie = (name: unknown) => String(name).toLowerCase() === "set-cookie";
   const take = (value: unknown) => cookies.push(...([] as string[]).concat(value as string | string[]));
@@ -82,15 +82,18 @@ function extract(headers: unknown): { rest: unknown; cookies: string[] } {
     const kept = pairs.filter(([name, value]) => !isCookie(name) || (take(value), false));
     return { rest: Array.isArray(headers[0]) ? kept : kept.flat(), cookies };
   }
-  if (headers && typeof headers === "object") {
-    const kept = Object.entries(headers).filter(([name, value]) => !isCookie(name) || (take(value), false));
-    return { rest: Object.fromEntries(kept), cookies };
-  }
-  return { rest: headers, cookies };
+  const kept = Object.entries(headers).filter(([name, value]) => !isCookie(name) || (take(value), false));
+  return { rest: Object.fromEntries(kept), cookies };
 }
 
+/** Host name of a request, without the port. An address in brackets has no parent domain, so its exact form is irrelevant. */
+const hostnameOf = (req: IncomingMessage): string =>
+  // HTTP/2 names the host `:authority`.
+  String(req.headers.host ?? req.headers[":authority"] ?? "").replace(/:\d+$/, "");
+
 /**
- * Express/Connect middleware that filters outgoing `Set-Cookie`, HttpOnly included.
+ * Express/Connect middleware that filters outgoing `Set-Cookie`, HttpOnly included, and expires the refused cookies that
+ * the browser sends back, on the path `/` of the host and its parent domains.
  * Mount it before anything that sets cookies.
  */
 export function consentMiddleware(options: MiddlewareOptions) {
@@ -102,21 +105,28 @@ export function consentMiddleware(options: MiddlewareOptions) {
     const consent = parseConsent(req.headers.cookie, options);
     const writeHead = res.writeHead as (...args: unknown[]) => ServerResponse;
     res.writeHead = function (this: ServerResponse, ...args: unknown[]) {
-      const at = typeof args[1] === "string" ? 2 : 1;
-      if (args[at]) {
-        const { rest, cookies } = extract(args[at]);
+      // The status message is optional, and may also be given as `undefined`.
+      const at = args[1] && typeof args[1] === "object" ? 1 : 2;
+      const given = args[at];
+      if (given && typeof given === "object") {
+        const { rest, cookies } = extract(given);
         args[at] = rest;
         if (cookies.length) res.setHeader("Set-Cookie", cookies);
       }
-      const header = res.getHeader("Set-Cookie");
-      if (header !== undefined) {
-        const result = filter(([] as string[]).concat(header as string | string[]), rules, consent, mode === "observe", now());
+      const headers = ([] as string[]).concat((res.getHeader("Set-Cookie") as string | string[] | undefined) ?? []);
+      // What the browser still holds although it is refused: only a response can expire an HttpOnly cookie.
+      const held = filter(cookieNames(req.headers.cookie ?? "").map((name) => `${name}=`), rules, consent, mode === "observe", now());
+      if (headers.length || held.blocked.length || held.unknown.length) {
+        const result = filter(headers, rules, consent, mode === "observe", now());
+        for (const name of held.blocked) deleteCookie(name, (cookie) => result.allowed.push(cookie), hostnameOf(req), "/");
+        result.blocked = [...new Set([...result.blocked, ...held.blocked])];
+        result.unknown = [...new Set([...result.unknown, ...held.unknown])];
         if (result.allowed.length) res.setHeader("Set-Cookie", result.allowed);
         else res.removeHeader("Set-Cookie");
         for (const name of result.unknown) {
           if (warned.has(name)) continue;
           warned.add(name);
-          console.warn(`[cookie-consent] unknown cookie "${name}" set by the server. Declare it in \`registry\`.`);
+          console.warn(`[cookie-consent] unknown cookie "${name}" seen by the server. Declare it in \`registry\`.`);
         }
         if (result.blocked.length || result.unknown.length) {
           try {

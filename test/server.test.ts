@@ -82,7 +82,18 @@ describe("consentMiddleware, header forms", () => {
     expect(respond({}, 200, "OK", [["Set-Cookie", "sid=1"], ["a", "b"]])).toEqual({ cookies: ["sid=1"], args: [200, "OK", [["a", "b"]]] });
     expect(respond({}, 200, ["Set-Cookie", "sid=1", "a", "b"])).toEqual({ cookies: ["sid=1"], args: [200, ["a", "b"]] });
     expect(respond({}, 200, { a: "b" })).toEqual({ cookies: undefined, args: [200, { a: "b" }] });
-    expect(respond({}, 200, 5)).toEqual({ cookies: undefined, args: [200, 5] });
+    expect(respond({}, 200, "OK", null)).toEqual({ cookies: undefined, args: [200, "OK", null] });
+  });
+  it("expires refused cookies on the host and its parent domains, over HTTP/2 too, or on the host alone", () => {
+    const expire = (headers: object) => {
+      const res = { cookies: undefined as unknown, setHeader: (_: string, value: unknown) => (res.cookies = value), getHeader: () => undefined, writeHead: () => {} };
+      consentMiddleware({ registry })({ headers: { cookie: "ab=1; sid=1", ...headers } } as never, res as never, () => {});
+      (res.writeHead as (status: number) => void)(200);
+      return (res.cookies as string[]).map((c) => /domain=(.*)/.exec(c)?.[1]);
+    };
+    expect(expire({ host: "shop.example.com:3000" })).toEqual([undefined, ".shop.example.com", ".example.com"]);
+    expect(expire({ ":authority": "example.com" })).toEqual([undefined, ".example.com"]);
+    expect(expire({})).toEqual([undefined]);
   });
   it("survives a callback that throws", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

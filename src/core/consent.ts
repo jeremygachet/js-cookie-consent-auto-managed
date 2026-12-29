@@ -223,16 +223,27 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     if (options.reloadOnWithdraw) location.reload();
   }
 
-  function choose(value: (category: ConsentCategory, previous: boolean | undefined) => boolean, extra: Choices = {}): void {
+  /**
+   * Records a choice.
+   *
+   * @param value - The answer for a category, from the previous one and whether the visitor was asked about it here.
+   * @param extra - Categories to record even if nothing on this page uses them.
+   */
+  function choose(value: (category: ConsentCategory, previous: boolean | undefined, asked: boolean) => boolean, extra: Choices = {}): void {
     const pairs = required(entries());
     const previous = current();
     const choices: Choices = {};
     for (const category of CONSENT_CATEGORIES) {
-      if ([...pairs.values()].includes(category) || previous?.choices[category] !== undefined || extra[category] !== undefined) {
-        choices[category] = value(category, previous?.choices[category]);
+      const asked = [...pairs.values()].includes(category);
+      if (asked || previous?.choices[category] !== undefined || extra[category] !== undefined) {
+        choices[category] = value(category, previous?.choices[category], asked);
       }
     }
-    const covered = [...pairs.keys()].sort();
+    // Pages differ: what was accepted on another one still holds while its category stays accepted.
+    const kept = (previous?.covered ?? []).filter((pair) =>
+      CONSENT_CATEGORIES.some((c) => pair.startsWith(`${c}:`) && previous!.choices[c] && choices[c]),
+    );
+    const covered = [...new Set([...pairs.keys(), ...kept])].sort();
     opened = false;
     const same =
       previous &&
@@ -285,7 +296,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
         const timer = window.setInterval(scan, 2000);
         undo.push(() => window.clearInterval(timer));
       }
-      resources.start(autoBlock && enforce);
+      resources.start(autoBlock);
       scan();
       void delivery.flush();
       return api;
@@ -312,7 +323,8 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       const exempt = registry.declarations.some((d) => d.category === category && d.vendor === vendor && fromDeclaration(d).exempt);
       return isAllowed({ category, vendor, exempt }, current());
     },
-    acceptAll: () => choose(() => true),
+    // A category refused earlier and not offered here stays refused: the visitor did not see it.
+    acceptAll: () => choose((_, previous, asked) => asked || previous === true),
     refuseAll: () => choose(() => false),
     save: (choices) => choose((c, previous) => choices[c] ?? previous ?? false, choices),
     withdraw: () => choose(() => false),
