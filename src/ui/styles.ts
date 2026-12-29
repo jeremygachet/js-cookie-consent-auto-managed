@@ -1,5 +1,6 @@
 export const css = `
 :host { all: initial; }
+@media print { :host { display: none; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .surface, .floating {

@@ -322,8 +322,6 @@ npm run typecheck && npm test
 npm run build && npm run smoke && npm run test:e2e
 ```
 
-[MIT](LICENSE)
-
 ### Picking up the work
 
 `docs/design.md` holds the decisions and their reasons; read it before changing how an entry is treated. The rule
@@ -333,3 +331,7 @@ Open points: try Firefox, Safari and a screen reader; publish to npm (the name `
 compile the Svelte, Angular and Rails recipes. Vendor names were compared with the
 [Open Cookie Database](https://github.com/jkwakman/Open-Cookie-Database) on 2026-12-29, not with each vendor's documentation.
 `_GRECAPTCHA` is `functional`, not `necessary`, on purpose: a site that needs it for security must assess that and declare it.
+
+## License
+
+[MIT](LICENSE)
