@@ -27,7 +27,7 @@ export const templateCss = `
 :host([data-template="glass"]) .surface {
   --t-surface: light-dark(#f7f9ff, #10131f); --t-text: light-dark(#10131f, #f4f6ff);
   --t-accent: light-dark(#10131f, #f4f6ff); --t-accent-text: light-dark(#ffffff, #10131f);
-  --t-border: light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .28));
+  --t-border: light-dark(rgb(16 19 31 / .2), rgb(255 255 255 / .28));
   --t-opacity: 80%; --t-blur: 22px; --t-radius: 26px; --t-button-radius: 16px; --t-width: 560px; --t-space: 24px;
   --t-shadow: 0 24px 60px rgb(16 19 31 / .3), inset 0 1px 0 rgb(255 255 255 / .5);
   --t-enter: consent-focus; --t-enter-panel: consent-focus; --t-duration: .6s;

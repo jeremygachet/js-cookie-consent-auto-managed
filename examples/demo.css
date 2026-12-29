@@ -1,0 +1,9 @@
+:root { color-scheme: light dark; }
+body { margin: 0; font: 17px/1.6 system-ui, sans-serif; background: light-dark(#eef1f6, #0f1116); color: light-dark(#1b1c20, #f1f1f3); }
+main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 20rem; }
+h1 { font-size: 2rem; line-height: 1.2; }
+h2 { font-size: 1.1rem; }
+form, .row { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; }
+label { display: grid; gap: .25rem; font-size: .9rem; }
+button, select { font: inherit; padding: .4rem .8rem; }
+pre { padding: 1rem; overflow: auto; background: light-dark(#fff, #1b1e26); border-radius: .5rem; }

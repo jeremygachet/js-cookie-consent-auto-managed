@@ -35,3 +35,29 @@ describe("merge", () => {
     expect(out.registry[0]!.kind).toEqual(["cookie", "local"]);
   });
 });
+
+describe("details", () => {
+  it("counts a name once per kind and suggests a category from the host that set it", () => {
+    const report = analyze(
+      [
+        { name: "zz", kind: "cookie", domain: ".doubleclick.net" },
+        { name: "zz", kind: "cookie", domain: ".doubleclick.net" },
+        { name: "yy", kind: "local" },
+      ],
+      [],
+      {},
+    );
+    expect(report.items.map((i) => [i.name, i.suggestion])).toEqual([["zz", "marketing"], ["yy", undefined]]);
+    expect(merge({ registry: [] }, report).toReview).toEqual([
+      { name: "zz", kind: "cookie", domain: ".doubleclick.net", suggestion: "marketing" },
+      { name: "yy", kind: "local" },
+    ]);
+  });
+  it("keeps every kind a recognised entry was seen in", () => {
+    const seen = (name: string, kind: Found["kind"]): Found => ({ name, kind });
+    const all = analyze([seen("_hjSessionUser_1", "cookie"), seen("_hjSessionUser_1", "local"), seen("_hjSessionUser_2", "local")], [], {});
+    expect(merge({ registry: [] }, all).registry.map((d) => d.kind)).toEqual([["cookie", "local"]]);
+    const local = analyze([seen("_hjSessionUser_1", "local")], [], {});
+    expect(merge({ registry: [] }, local).registry[0]).toMatchObject({ kind: "local", category: "analytics" });
+  });
+});

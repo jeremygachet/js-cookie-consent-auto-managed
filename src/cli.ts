@@ -1,4 +1,7 @@
-#!/usr/bin/env node
+/**
+ * The cookie scanner behind `js-cookie-consent-auto-managed scan`: opens pages in Chromium and compares what they
+ * leave behind with the declarations of the site.
+ */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { analyze, exitCode, merge, type Found, type RegistryFile } from "./scan.js";
@@ -13,14 +16,16 @@ const USAGE = `Usage: npx js-cookie-consent-auto-managed scan <url…> [options]
 
 Exit code: 0 clean, 1 unlisted entry or consent violation, 2 could not scan.`;
 
+/** An error the user can fix: only its message is printed. */
 class Failure extends Error {}
 
-async function loadBrowser() {
+/** Playwright is an optional peer, so nothing here depends on its types. */
+type LoadPlaywright = () => Promise<{ chromium: any }>;
+
+async function loadBrowser(load: LoadPlaywright) {
   let playwright: { chromium: any };
   try {
-    // Optional peer: not a dependency of the package.
-    const name = "playwright";
-    playwright = await import(name);
+    playwright = await load();
   } catch {
     throw new Failure("The scanner needs Playwright:\n  npm install -D playwright && npx playwright install chromium");
   }
@@ -68,7 +73,7 @@ async function visit(browser: any, url: string, accept: boolean): Promise<Found[
   }
 }
 
-async function main(argv: string[]): Promise<number> {
+async function main(argv: string[], load: LoadPlaywright): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -94,7 +99,7 @@ async function main(argv: string[]): Promise<number> {
     throw new Failure(`${values.registry} does not exist.`);
   }
 
-  const browser = await loadBrowser();
+  const browser = await loadBrowser(load);
   const found: Found[] = [];
   try {
     for (const url of urls) found.push(...(await visit(browser, url, !!values.accept)));
@@ -125,12 +130,18 @@ async function main(argv: string[]): Promise<number> {
   return code;
 }
 
-main(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error) => {
+/**
+ * Runs the command line.
+ *
+ * @param argv - The arguments, without the node binary and the script.
+ * @param load - Loads Playwright, an optional peer dependency.
+ * @returns The exit code: 0 clean, 1 unlisted entry or consent violation, 2 could not scan.
+ */
+export async function run(argv: string[], load: LoadPlaywright): Promise<number> {
+  try {
+    return await main(argv, load);
+  } catch (error) {
     console.error(error instanceof Failure ? error.message : error);
-    process.exitCode = 2;
-  },
-);
+    return 2;
+  }
+}

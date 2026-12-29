@@ -1,4 +1,7 @@
 // Every built entry must import in plain Node without touching window or document (SSR).
+// Angular packages are published partially compiled: without its build tool, Angular links them with this compiler.
+await import("@angular/compiler");
+
 const name = "js-cookie-consent-auto-managed";
 const entries = ["", "/react", "/vue", "/svelte", "/angular", "/solid", "/stimulus", "/server", "/cookie-consent.iife.js"];
 for (const entry of entries.map((path) => name + path)) {

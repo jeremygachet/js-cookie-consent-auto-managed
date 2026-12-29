@@ -95,3 +95,12 @@ describe("suggest", () => {
     expect(make().classify("visitor_stats", "cookie").category).toBe("unclassified");
   });
 });
+
+describe("overlapping signatures", () => {
+  it("uses the most specific one, whatever the order", () => {
+    const classify = (name: string) => new Registry([], "k").classify(name, "cookie");
+    expect(classify("_hj_id").category).toBe("analytics");
+    // Also matches `_*_session`, the longer pattern of a framework session.
+    expect(classify("_hj_session")).toMatchObject({ category: "unclassified", suggestion: { category: "necessary" } });
+  });
+});

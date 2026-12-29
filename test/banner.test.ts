@@ -26,7 +26,7 @@ describe("first layer", () => {
   it("shows refuse and accept with the same class, then hides after a choice", () => {
     const { consent } = setup({}, { privacyUrl: "/privacy" });
     expect(layer().hidden).toBe(false);
-    expect(layer().getAttribute("aria-label")).toBeTruthy();
+    expect(q("#" + layer().getAttribute("aria-labelledby")).textContent).toBe("Cookie consent");
     expect(button("refuse").className).toBe(button("accept").className);
     expect(button("refuse").textContent).toBe("Reject all");
     expect(q<HTMLAnchorElement>("a").getAttribute("href")).toBe("/privacy");
@@ -142,5 +142,65 @@ describe("resource rows", () => {
     const names = [...root().querySelectorAll("tbody td:first-child")].map((td) => td.textContent);
     expect(names).toEqual(["sess", "cookie-consent", "_ga", "Lonely"].sort((a, b) => names.indexOf(a) - names.indexOf(b)));
     expect(names).toHaveLength(4);
+  });
+});
+
+describe("edges", () => {
+  it("does nothing where there is no document", () => {
+    const consent = make({ registry });
+    vi.stubGlobal("document", undefined);
+    const handle = mount(consent);
+    vi.unstubAllGlobals();
+    expect(() => handle.destroy()).not.toThrow();
+  });
+  it.each([["refuse", false], ["accept", true]] as const)("offers %s all on both layers", (part, value) => {
+    for (const within of ['[part="banner"]', '[role="dialog"]']) {
+      const { consent, handle } = setup();
+      if (within !== '[part="banner"]') consent.open();
+      q<HTMLButtonElement>(`${within} button[part~="${part}"]`).click();
+      expect(consent.state.choices.analytics).toBe(value);
+      handle.destroy();
+      reset();
+    }
+  });
+  it("closes the panel without recording a choice", () => {
+    const { consent } = setup();
+    consent.open();
+    button("close").click();
+    expect(closed()).toBe(true);
+    expect(consent.state.status).toBe("undecided");
+  });
+  it("shows an exempt category as always active, without a switch", () => {
+    const { consent } = setup({ registry: [{ name: "lang", category: "functional", exempt: true }] });
+    consent.open();
+    expect(q("#h-functional").parentElement!.textContent).toContain("Always active");
+    expect(root().querySelector("input")).toBeNull();
+  });
+  it("keeps the focus on a switch when the list changes", () => {
+    const { consent } = setup();
+    consent.open();
+    q<HTMLInputElement>("input").focus();
+    consent.declare([{ name: "ad", category: "marketing" }]);
+    expect((root().activeElement as HTMLElement).dataset.category).toBe("analytics");
+  });
+  it("leaves the keyboard alone while the panel is closed, and other keys while it is open", () => {
+    const { consent } = setup();
+    const press = (key: string) => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      document.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press("Escape")).toBe(false);
+    consent.open();
+    expect(press("a")).toBe(false);
+    q<HTMLInputElement>("input").focus();
+    expect(press("Tab")).toBe(false);
+    expect(press("Escape")).toBe(true);
+  });
+  it("adds the banner once, even when the root of the page changes", async () => {
+    setup();
+    document.documentElement.append(document.createElement("div"));
+    await Promise.resolve();
+    expect(document.querySelectorAll("[data-consent-host]")).toHaveLength(1);
   });
 });

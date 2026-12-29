@@ -1,8 +1,8 @@
 import type { Choices, Consent } from "./core/types.js";
 
-/** Fired on `document` after each change. Its `detail` is a {@link ConsentMessage}. */
+/** Fired on `document` after each change. Its `detail` is a {@link ConsentMessage} written in JSON. */
 export const CHANGE_EVENT = "cookie-consent:change";
-/** Listened to on `document`. Its `detail` is a {@link ConsentCommand}. */
+/** Listened to on `document`. Its `detail` is a {@link ConsentCommand}, as an object or in JSON. */
 export const COMMAND_EVENT = "cookie-consent:command";
 
 /** Plain data sent to code that cannot reach the consent object. */
@@ -18,9 +18,21 @@ export type ConsentCommand =
   | { action: "state" | "open" | "close" | "acceptAll" | "refuseAll" }
   | { action: "save"; choices: Choices };
 
+/** Reads a command. Anything unreadable gives `null`. */
+function read(detail: unknown): ConsentCommand | null {
+  try {
+    return (typeof detail === "string" ? JSON.parse(detail) : detail) as ConsentCommand | null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Connects the consent object to `document` events, for code that runs in another scope: a Salesforce Lightning
  * web component, a web component, a tag manager.
+ *
+ * Messages travel as JSON text because some sandboxes, Lightning Web Security among them, may replace an object that
+ * crosses their boundary by `null`.
  *
  * @returns A function that disconnects it.
  */
@@ -30,7 +42,7 @@ export function connectEvents(consent: Consent): () => void {
 
   function send(force: boolean): void {
     const { status, needsPrompt } = consent.state;
-    const detail: ConsentMessage = {
+    const content: ConsentMessage = {
       status,
       needsPrompt,
       allowed: {
@@ -40,14 +52,14 @@ export function connectEvents(consent: Consent): () => void {
         marketing: consent.allows("marketing"),
       },
     };
-    const message = JSON.stringify(detail);
-    if (!force && message === sent) return;
-    sent = message;
+    const detail = JSON.stringify(content);
+    if (!force && detail === sent) return;
+    sent = detail;
     document.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail }));
   }
 
   function receive(event: Event): void {
-    const command = (event as CustomEvent<ConsentCommand | undefined>).detail;
+    const command = read((event as CustomEvent<unknown>).detail);
     if (command?.action === "state") send(true);
     else if (command?.action === "save") consent.save({ ...command.choices });
     else if (command?.action === "open") consent.open();

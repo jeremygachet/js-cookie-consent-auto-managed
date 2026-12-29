@@ -94,3 +94,67 @@ describe("restart", () => {
     expect(img.getAttribute("src")).toBe("https://tracker.test/p.gif");
   });
 });
+
+describe("edges", () => {
+  const src = (type: { prototype: Element }) => Object.getOwnPropertyDescriptor(type.prototype, "src")!;
+
+  it("lets an address without a host, an empty one and an accepted one through", () => {
+    const c = make({ registry }).start();
+    for (const url of ["data:image/gif;base64,AA==", "", "http://[bad"]) {
+      const image = el("img");
+      image.setAttribute("src", url);
+      expect(image.getAttribute("src")).toBe(url);
+    }
+    c.acceptAll();
+    const image = el("img");
+    image.src = "https://tracker.test/p.gif";
+    expect(image.getAttribute("src")).toBe("https://tracker.test/p.gif");
+  });
+  it("ignores markup with a category that does not exist", () => {
+    document.body.innerHTML = '<img data-consent="oops" data-src="/a.png">';
+    make({ registry }).start().acceptAll();
+    expect(document.querySelector("img")!.hasAttribute("src")).toBe(false);
+  });
+  it("activates markup without autoBlock, and gives a script its real type", () => {
+    document.body.innerHTML =
+      '<script type="text/plain" data-type="module" data-consent="analytics" data-src="/m.js"></script>' +
+      '<img data-consent="analytics" data-src="/a.png">';
+    make({ registry, autoBlock: false }).start().save({ analytics: true });
+    expect(document.querySelector("img")!.getAttribute("src")).toBe("/a.png");
+    expect(document.querySelector("script")!.type).toBe("module");
+  });
+  it("waits for the document, unless stopped meanwhile", () => {
+    const loading = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+    document.body.innerHTML = '<img data-consent="necessary" data-src="/a.png">';
+    const image = document.querySelector("img")!;
+    const c = make({ registry }).start();
+    c.stop();
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    expect(image.hasAttribute("src")).toBe(false);
+    c.start();
+    expect(image.hasAttribute("src")).toBe(false);
+    loading.mockRestore();
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    expect(image.getAttribute("src")).toBe("/a.png");
+  });
+  it("leaves alone the patches others put on top", () => {
+    const image = src(HTMLImageElement);
+    const setAttribute = Element.prototype.setAttribute;
+    const c = make({ registry }).start();
+    const set = () => {};
+    const theirs = () => {};
+    Object.defineProperty(HTMLImageElement.prototype, "src", { ...image, set });
+    Element.prototype.setAttribute = theirs;
+    c.stop();
+    expect(src(HTMLImageElement).set).toBe(set);
+    expect(Element.prototype.setAttribute).toBe(theirs);
+    Object.defineProperty(HTMLImageElement.prototype, "src", image);
+    Element.prototype.setAttribute = setAttribute;
+  });
+  it("works where src has no setter to patch", () => {
+    const image = src(HTMLImageElement);
+    Object.defineProperty(HTMLImageElement.prototype, "src", { configurable: true, get: () => "", set: undefined });
+    expect(() => make({ registry }).start().stop()).not.toThrow();
+    Object.defineProperty(HTMLImageElement.prototype, "src", image);
+  });
+});

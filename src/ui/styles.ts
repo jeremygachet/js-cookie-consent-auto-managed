@@ -57,8 +57,9 @@ button {
   width: 100%; max-width: 720px; max-height: 100%; overflow: auto; padding: var(--space);
   background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-h2 { margin: 0 0 8px; font: 700 1.3em/1.25 var(--title-font); text-wrap: balance; }
-h3 { margin: 0; font: 700 1em/1.4 var(--title-font); }
+h2, h3 { font-family: var(--title-font); font-weight: 700; }
+h2 { margin: 0 0 8px; font-size: 1.3em; line-height: 1.25; text-wrap: balance; }
+h3 { margin: 0; font-size: 1em; }
 section.category { border-top: 1px solid var(--border); padding: 12px 0; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .switch { display: flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; cursor: pointer; }

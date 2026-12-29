@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Declaration, Entry } from "../src/core/types.js";
 import { has, make, quiet, reset } from "./helpers.js";
 
-afterEach(reset);
+afterEach(() => { vi.unstubAllGlobals(); reset(); });
 
 const registry: Declaration[] = [
   { name: "sess", category: "necessary" },
@@ -90,6 +90,7 @@ describe("choices", () => {
   it("sets an id only when onConsent is given, and calls it", () => {
     const onConsent = vi.fn();
     make({ registry, onConsent }).start().acceptAll();
+    vi.unstubAllGlobals();
     expect(onConsent.mock.calls[0]![0].id).toMatch(/^[0-9a-f-]{36}$/);
     expect(stored().id).toBe(onConsent.mock.calls[0]![0].id);
   });
@@ -235,7 +236,8 @@ describe("lifecycle and callbacks", () => {
   });
   it("reloads on withdrawal only when asked", () => {
     const reload = vi.fn();
-    const c = make({ registry, reloadOnWithdraw: true, reload } as never).start();
+    vi.stubGlobal("location", { hostname: "shop.example.com", pathname: "/", protocol: "http:", reload });
+    const c = make({ registry, reloadOnWithdraw: true }).start();
     c.refuseAll();
     c.acceptAll();
     expect(reload).not.toHaveBeenCalled();
@@ -281,5 +283,67 @@ describe("sandboxed page", () => {
     } finally {
       Object.defineProperty(Document.prototype, "cookie", descriptor);
     }
+  });
+});
+
+describe("edges", () => {
+  it("creates a valid identifier outside a secure context", () => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    const onConsent = vi.fn();
+    make({ registry, onConsent }).start().acceptAll();
+    vi.unstubAllGlobals();
+    expect(onConsent.mock.calls[0]![0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+  it("records a choice made before start, and publishes it", () => {
+    const c = make({ registry });
+    const seen: string[] = [];
+    c.subscribe((s) => seen.push(s.status));
+    c.acceptAll();
+    expect(seen).toEqual(["undecided", "decided"]);
+    expect(stored().choices).toEqual({ analytics: true, marketing: true });
+  });
+  it("accepts declarations before start", () => {
+    const c = make();
+    c.declare([{ name: "_ga", category: "analytics" }]);
+    expect(c.state.entries.map((e) => e.name)).toContain("_ga");
+  });
+  it("lists an entry declared twice once", () => {
+    const c = make({ registry: [{ name: "x", category: "analytics" }, { name: "x", category: "marketing" }] });
+    expect(c.state.entries.filter((e) => e.name === "x")).toHaveLength(1);
+  });
+  it("lists its own entry only for a storage it can name", () => {
+    const own = (storage: "local" | "cookie") => make({ storage }).state.entries.map((e) => `${e.kind}:${e.name}`);
+    expect(own("local")).toEqual(["local:cookie-consent"]);
+    expect(own("cookie")).toEqual(["cookie:cookie-consent"]);
+    const adapter = { get: () => null, set: () => {}, remove: () => {} };
+    expect(make({ storage: adapter }).state.entries).toEqual([]);
+  });
+  it("refuses a nameless cookie, except in observe mode", () => {
+    const c = make({ registry }).start();
+    document.cookie = "=nameless";
+    expect(document.cookie).not.toContain("nameless");
+    c.stop();
+    make({ registry, mode: "observe" }).start();
+    document.cookie = "=nameless";
+    expect(document.cookie).toContain("nameless");
+    document.cookie = "=; max-age=0; path=/";
+  });
+  it("follows only its own key when another tab writes", () => {
+    const c = make({ registry }).start();
+    const record = { v: 1, at: Date.now(), choices: { analytics: true }, covered: ["analytics:Google"] };
+    localStorage.setItem("cookie-consent", JSON.stringify(record));
+    window.dispatchEvent(new StorageEvent("storage", { key: "other" }));
+    expect(c.state.status).toBe("undecided");
+    window.dispatchEvent(new StorageEvent("storage", { key: "cookie-consent" }));
+    expect(c.state.status).toBe("decided");
+  });
+  it("forgets a callback waiting for a category", () => {
+    const c = make({ registry }).start();
+    const run = vi.fn();
+    c.whenAllowed("analytics", run)();
+    c.acceptAll();
+    expect(run).not.toHaveBeenCalled();
+    c.whenAllowed("analytics", run)();
+    expect(run).toHaveBeenCalledOnce();
   });
 });

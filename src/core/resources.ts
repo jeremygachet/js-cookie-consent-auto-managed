@@ -50,7 +50,7 @@ export function createResources(hooks: ResourceHooks) {
   }
 
   function classificationOf(el: Element): Classification | undefined {
-    const category = el.getAttribute("data-consent") ?? "";
+    const category = el.getAttribute("data-consent")!;
     if (!CATEGORIES.includes(category)) return undefined;
     return {
       category: category as Category,

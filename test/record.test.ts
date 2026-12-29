@@ -67,3 +67,19 @@ describe("store", () => {
     expect(s.get()).toBe("x");
   });
 });
+
+describe("removal", () => {
+  it("removes the record from local storage", () => {
+    const store = resolveStorage("local", "k", 1);
+    store.set("v");
+    store.remove();
+    expect(localStorage.getItem("k")).toBeNull();
+  });
+  it("continues in memory when removal is refused", () => {
+    let value: string | null = null;
+    const store = createStore({ get: () => value, set: (v) => void (value = v), remove: () => { throw new Error("denied"); } });
+    store.set("v");
+    store.remove();
+    expect(store.get()).toBeNull();
+  });
+});

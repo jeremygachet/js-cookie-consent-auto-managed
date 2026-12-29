@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+.sf/
+.sfdx/
+# Copied from dist/ by scripts/salesforce.mjs
+force-app/main/default/staticresources/cookieConsent.js

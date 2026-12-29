@@ -5,7 +5,7 @@ import { extname, join, normalize } from "node:path";
 import { consentMiddleware } from "../dist/server.js";
 
 const root = join(import.meta.dirname, "..");
-const types: Record<string, string> = { ".js": "text/javascript", ".html": "text/html; charset=utf-8" };
+const types: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8" };
 
 const registry = `[
   { name: "app_session", category: "necessary" },
@@ -22,8 +22,11 @@ window.natives = {
   setAttribute: Element.prototype.setAttribute,
   cookieStoreSet: cookieStore.set,
 };
-window.consent = CookieConsent.createConsent({ registry: ${registry} }).start();
-addEventListener("DOMContentLoaded", () => CookieConsent.mountBanner(window.consent, { privacyUrl: "/privacy", floatingButton: true }));
+window.consent = CookieConsent.createCookieConsent({
+  registry: ${registry},
+  endpoint: "/consents",
+  banner: { privacyUrl: "/privacy", template: new URLSearchParams(location.search).get("template") ?? "card" },
+}).start();
 `;
 
 const thirdParty = `
@@ -33,11 +36,14 @@ window.remoteRan = true;
 export interface Fixture {
   url: string;
   requests: string[];
+  /** Bodies received by the endpoint of the site. */
+  records: string[];
   server: Server;
 }
 
 export async function startFixture(): Promise<Fixture> {
   const requests: string[] = [];
+  const records: string[] = [];
   const filter = consentMiddleware({ registry: [{ name: "app_session", category: "necessary" }] });
   const server = createServer((req, res) => {
     const { pathname, searchParams } = new URL(req.url!, "http://x");
@@ -62,6 +68,15 @@ export async function startFixture(): Promise<Fixture> {
 <script type="text/plain" data-consent="analytics" data-consent-vendor="Google Analytics" data-src="/first.js"></script>
 <script type="text/plain" data-consent="analytics" data-consent-vendor="Google Analytics" nonce="n0nce">window.order.push("inline")</script>
 <script src="/remote-loader.js"></script></body></html>`);
+    }
+    if (pathname === "/consents") {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      return void req.on("end", () => {
+        records.push(body);
+        res.statusCode = 204;
+        res.end();
+      });
     }
     if (pathname === "/app.js") return send(types[".js"]!, app);
     if (pathname === "/first.js") return send(types[".js"]!, `window.order = ["external"]; document.cookie = "_ga=1; path=/";`);
@@ -88,5 +103,5 @@ export async function startFixture(): Promise<Fixture> {
     res.end();
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests, server };
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests, records, server };
 }

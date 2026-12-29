@@ -92,8 +92,8 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
   const customize = button("customize", "secondary", t.customize, () => consent.open());
   const banner = h(
     "section",
-    { part: "banner", class: "surface banner", role: "region", "aria-label": t.label },
-    h("div", { class: "words" }, message, purposes),
+    { part: "banner", class: "surface banner", role: "region", "aria-labelledby": "banner-title" },
+    h("div", { class: "words" }, h("h2", { id: "banner-title", part: "title" }, t.label), message, purposes),
     h(
       "div",
       { class: "actions" },

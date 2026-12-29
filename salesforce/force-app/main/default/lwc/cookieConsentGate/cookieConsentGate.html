@@ -1,0 +1,8 @@
+<template>
+    <template lwc:if={allowed}>
+        <slot></slot>
+    </template>
+    <template lwc:else>
+        <slot name="fallback"></slot>
+    </template>
+</template>

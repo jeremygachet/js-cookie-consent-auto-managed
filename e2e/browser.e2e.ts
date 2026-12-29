@@ -21,7 +21,7 @@ afterAll(async () => {
   fixture.server.close();
 });
 beforeEach(async () => {
-  fixture.requests.length = 0;
+  fixture.requests.length = fixture.records.length = 0;
   errors = [];
   context = await browser.newContext({ reducedMotion: "reduce" });
   page = await context.newPage();
@@ -92,14 +92,15 @@ describe("cookies", () => {
     await button("Accept all").click();
     await expect.poll(() => page.evaluate(() => (window as any).order)).toEqual(["external", "inline"]);
     await expect.poll(jar).toContain("_ga");
-    const record = (await context.cookies()).find((c) => c.name === "cookie-consent")!;
-    expect(record).toMatchObject({ sameSite: "Lax", path: "/" });
+    const record = JSON.parse((await page.evaluate(() => localStorage.getItem("cookie-consent")))!);
+    expect(record.choices).toEqual({ analytics: true, marketing: true });
+    await expect.poll(() => fixture.records.map((body) => JSON.parse(body))).toEqual([record]);
 
     await page.reload();
     expect(await banner().isVisible()).toBe(false);
     await page.getByRole("button", { name: "Preferences" }).click();
     await dialog().getByRole("button", { name: "Reject all" }).click();
-    await expect.poll(jar).toEqual(["app_session", "cookie-consent"]);
+    await expect.poll(jar).toEqual(["app_session"]);
     await page.evaluate(() => (document.cookie = "_ga=2; path=/"));
     expect(await jar()).not.toContain("_ga");
     expect(await violations()).toEqual([]);
@@ -152,6 +153,24 @@ describe("accessibility", () => {
     await page.evaluate(() => (document.cookie = "brand_new=1"));
     await button(lang === "fr" ? "Choisir" : "Choose").click();
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it.each(["card", "bar", "glass", "center", "paper", "arcade"])("%s: readable in light and dark, refuse and accept alike", async (template) => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await open(`/?template=${template}`);
+      const look = (name: string) => button(name).evaluate((el) => {
+        const { backgroundColor, color, font, border, boxShadow } = getComputedStyle(el);
+        const { width, height } = el.getBoundingClientRect();
+        return { backgroundColor, color, font, border, boxShadow, width: Math.round(width), height: Math.round(height) };
+      });
+      expect(await look("Accept all")).toEqual(await look("Reject all"));
+      expect(await axeViolations()).toEqual([]);
+      await button("Choose").click();
+      expect(await axeViolations()).toEqual([]);
+      await page.keyboard.press("Escape");
+    }
+    expect(await violations()).toEqual([]);
   });
 
   it("works from the keyboard: focus trap, Escape, focus returned", async () => {

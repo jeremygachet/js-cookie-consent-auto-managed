@@ -1,0 +1,2 @@
+# Tests stay out of the org.
+**/__tests__/**

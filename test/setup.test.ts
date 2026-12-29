@@ -6,8 +6,8 @@ import { reset } from "./helpers.js";
 
 let consent: Consent;
 const messages: ConsentMessage[] = [];
-const record = (event: Event) => messages.push((event as CustomEvent<ConsentMessage>).detail);
-const command = (detail?: ConsentCommand) => document.dispatchEvent(new CustomEvent(COMMAND_EVENT, { detail }));
+const record = (event: Event) => messages.push(JSON.parse((event as CustomEvent<string>).detail));
+const command = (detail?: ConsentCommand | string) => document.dispatchEvent(new CustomEvent(COMMAND_EVENT, { detail }));
 const host = () => document.querySelector("[data-consent-host]");
 const setup = (options: CookieConsentOptions = {}) => {
   consent = createCookieConsent({ registry: [{ name: "_ga", category: "analytics" }], ...options });
@@ -71,11 +71,12 @@ describe("document events", () => {
     expect(consent.state.open).toBe(false);
     command({ action: "acceptAll" });
     expect(consent.allows("analytics")).toBe(true);
-    command({ action: "refuseAll" });
+    command(JSON.stringify({ action: "refuseAll" }));
     expect(consent.allows("analytics")).toBe(false);
     command({ action: "save", choices: { analytics: true } });
     expect(consent.allows("analytics")).toBe(true);
     command();
+    command("{oops");
     command({ action: "explode" } as never);
     expect(consent.allows("analytics")).toBe(true);
     consent.stop();

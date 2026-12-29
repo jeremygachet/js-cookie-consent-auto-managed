@@ -1,0 +1,11 @@
+{
+  "name": "cookie-consent-salesforce",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "sfdx-lwc-jest --coverage"
+  },
+  "devDependencies": {
+    "@salesforce/sfdx-lwc-jest": "^8.0.2"
+  }
+}

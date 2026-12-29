@@ -3,18 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cookie consent example</title>
+  <title>JS cookie consent auto-managed: demo</title>
+  <link rel="stylesheet" href="demo.css">
   <script src="../dist/cookie-consent.iife.js"></script>
   <script src="demo.js"></script>
 </head>
 <body>
   <main>
-    <h1>Cookie consent example</h1>
-    <p>Run <code>npm run build</code>, serve the repository (<code>npx http-server</code>) and open <code>/examples/</code>.</p>
-    <p>
-      <button type="button" data-consent-open>Cookie preferences</button>
+    <h1>JS cookie consent auto-managed</h1>
+    <p>Pick a template, answer the banner, then write some cookies to see what is let through.</p>
+    <form id="controls">
+      <label>Template <select name="template"></select></label>
+      <label>Language <select name="lang"></select></label>
+      <label>Accent <input type="color" name="accent" value="#23315a"></label>
+      <label>Radius <input type="range" name="radius" min="0" max="40" value="14"></label>
+      <label>Opacity <input type="range" name="opacity" min="70" max="100" value="100"></label>
+      <button type="reset">Reset variables</button>
+    </form>
+    <p class="row">
       <button type="button" id="write">Write some cookies</button>
+      <button type="button" id="forget">Forget my choice</button>
+      <button type="button" data-consent-open>Cookie preferences</button>
     </p>
+    <h2>Seen on this page</h2>
     <pre id="out" aria-live="polite"></pre>
   </main>
   <!-- Stays inert until the visitor accepts analytics. -->

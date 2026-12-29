@@ -71,7 +71,6 @@
   },
   "files": [
     "dist",
-    "salesforce",
     "CHANGELOG.md"
   ],
   "sideEffects": false,

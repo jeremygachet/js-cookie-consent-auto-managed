@@ -54,3 +54,72 @@ describe("installGuard", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("installGuard, edges", () => {
+  const fakeStore = (set: unknown) => {
+    const store = Object.create({ set }) as { set: (...args: unknown[]) => unknown };
+    vi.stubGlobal("cookieStore", store);
+    return store;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("refuses, without breaking the page, when the decision fails", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const g = installGuard(() => { throw new Error("bug"); }, Date.now);
+    document.cookie = "a=1";
+    expect(has("a")).toBe(false);
+    expect(error).toHaveBeenCalledOnce();
+    g.restore();
+  });
+  it("ignores storages that are not the ones of the page, and forbidden ones", () => {
+    const g = installGuard(block, Date.now);
+    const other = Object.create(Storage.prototype) as Storage;
+    // The native method rejects a foreign object: reaching it proves the guard let the call through.
+    expect(() => other.setItem("a", "1")).toThrow("not a valid instance of Storage");
+    const denied = vi.spyOn(window, "localStorage", "get").mockImplementation(() => { throw new Error("denied"); });
+    expect(() => other.setItem("a", "1")).toThrow("not a valid instance of Storage");
+    denied.mockRestore();
+    g.restore();
+  });
+  it("works where cookies have no setter to patch", () => {
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    Object.defineProperty(Document.prototype, "cookie", { configurable: true, get: () => "", set: undefined });
+    const g = installGuard(block, Date.now);
+    expect(() => g.writeCookie("a=1")).not.toThrow();
+    g.restore();
+    Object.defineProperty(Document.prototype, "cookie", cookie);
+  });
+  it("leaves alone the patches others put on top, and lets everything through once stopped", () => {
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    const set = vi.fn(async () => {});
+    const store = fakeStore(set);
+    const g = installGuard(block, Date.now);
+    const ours = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    const theirs = function (this: Document, value: string) { ours.set!.call(this, value); };
+    Object.defineProperty(Document.prototype, "cookie", { ...ours, set: theirs });
+    const theirSet = () => Promise.resolve();
+    store.set = theirSet;
+    g.restore();
+    expect(Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!.set).toBe(theirs);
+    expect(store.set).toBe(theirSet);
+    document.cookie = "after=1";
+    expect(has("after")).toBe(true);
+    Object.defineProperty(Document.prototype, "cookie", cookie);
+  });
+  it("filters the Cookie Store API and gives the inherited method back", async () => {
+    const set = vi.fn(async () => {});
+    const store = fakeStore(set);
+    const g = installGuard((name) => name === "ok", () => 1000);
+    await store.set("a", "1");
+    await store.set({ name: "a", value: "1", maxAge: 5 });
+    await store.set({ value: "1" });
+    expect(set).not.toHaveBeenCalled();
+    await store.set("ok", "1");
+    await store.set({ name: "a", expires: 500 });
+    await store.set({ name: "a", maxAge: 0 });
+    expect(set).toHaveBeenCalledTimes(3);
+    g.restore();
+    expect(Object.hasOwn(store, "set")).toBe(false);
+    expect(store.set).toBe(set);
+  });
+});

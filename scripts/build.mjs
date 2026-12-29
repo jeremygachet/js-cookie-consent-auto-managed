@@ -10,7 +10,7 @@ const common = { bundle: true, target: "es2022", legalComments: "none", logLevel
 
 await build({
   ...common,
-  entryPoints: ["src/index.ts", ...adapters, "src/server.ts", "src/cli.ts"],
+  entryPoints: ["src/index.ts", ...adapters, "src/server.ts"],
   outbase: "src",
   outdir: "dist",
   format: "esm",
@@ -18,6 +18,15 @@ await build({
   chunkNames: "chunks/[name]-[hash]",
   platform: "neutral",
   external: ["node:*", "react", "vue", "svelte", "svelte/*", "solid-js", "@angular/*", "playwright"],
+});
+
+await build({
+  ...common,
+  entryPoints: ["src/bin.ts"],
+  outfile: "dist/cli.js",
+  format: "esm",
+  platform: "node",
+  banner: { js: "#!/usr/bin/env node" },
 });
 
 await build({

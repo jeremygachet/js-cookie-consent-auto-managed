@@ -59,3 +59,38 @@ describe("consentMiddleware", () => {
     warn.mockRestore();
   });
 });
+
+describe("consentMiddleware, header forms", () => {
+  /** Runs the middleware on a response that only records what it is given. */
+  function respond(options: Partial<Parameters<typeof consentMiddleware>[0]>, ...args: unknown[]) {
+    const headers = new Map<string, unknown>();
+    const sent: unknown[][] = [];
+    const res = {
+      setHeader: (name: string, value: unknown) => headers.set(name, value),
+      getHeader: (name: string) => headers.get(name),
+      removeHeader: (name: string) => headers.delete(name),
+      writeHead: (...rest: unknown[]) => sent.push(rest),
+    };
+    consentMiddleware({ registry, ...options })({ headers: {} } as never, res as never, () => {});
+    (res.writeHead as (...rest: unknown[]) => void)(...args);
+    return { cookies: headers.get("Set-Cookie"), args: sent[0] };
+  }
+
+  it("reads objects, lists of pairs and flat lists, and leaves the rest alone", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(respond({}, 200, { "set-cookie": ["sid=1", "ab=1"], a: "b" })).toEqual({ cookies: ["sid=1"], args: [200, { a: "b" }] });
+    expect(respond({}, 200, "OK", [["Set-Cookie", "sid=1"], ["a", "b"]])).toEqual({ cookies: ["sid=1"], args: [200, "OK", [["a", "b"]]] });
+    expect(respond({}, 200, ["Set-Cookie", "sid=1", "a", "b"])).toEqual({ cookies: ["sid=1"], args: [200, ["a", "b"]] });
+    expect(respond({}, 200, { a: "b" })).toEqual({ cookies: undefined, args: [200, { a: "b" }] });
+    expect(respond({}, 200, 5)).toEqual({ cookies: undefined, args: [200, 5] });
+  });
+  it("survives a callback that throws", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onBlocked = () => { throw new Error("site bug"); };
+    expect(respond({ onBlocked }, 200, { "Set-Cookie": "ab=1" })).toEqual({ cookies: undefined, args: [200, {}] });
+    expect(error).toHaveBeenCalledOnce();
+  });
+  it("accepts a response without cookies in filterSetCookie", () => {
+    expect(filterSetCookie(undefined, { registry, consent: null })).toEqual({ allowed: [], blocked: [], unknown: [] });
+  });
+});

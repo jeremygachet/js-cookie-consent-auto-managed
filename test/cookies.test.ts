@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cookieAttributes, cookieNames, deletionTargets, parseCookieWrite } from "../src/core/cookies.js";
+import { cookieAttributes, cookieNames, deleteCookie, deletionTargets, parseCookieWrite } from "../src/core/cookies.js";
 
 const NOW = Date.parse("2026-01-01T00:00:00Z");
 
@@ -29,5 +29,14 @@ describe("cookie helpers", () => {
   it("builds Lax, path=/ attributes, Secure on https", () => {
     expect(cookieAttributes(60, false)).toBe("; max-age=60; path=/; SameSite=Lax");
     expect(cookieAttributes(60, true)).toContain("; Secure");
+  });
+});
+
+describe("prefixed names", () => {
+  it("deletes them with Secure, which browsers require", () => {
+    const written: string[] = [];
+    deleteCookie("__Host-a", (c) => written.push(c), "localhost", "/");
+    expect(written.length).toBeGreaterThan(0);
+    expect(written.every((c) => c.endsWith("; Secure"))).toBe(true);
   });
 });

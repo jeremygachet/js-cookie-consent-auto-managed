@@ -214,11 +214,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
 
   /** Code already running cannot be unloaded: only a reload stops it. */
   function reloadIfAsked(): void {
-    if (!options.reloadOnWithdraw) return;
-    // `reload` exists for tests.
-    const reload = (options as { reload?: () => void }).reload;
-    if (reload) reload();
-    else location.reload();
+    if (options.reloadOnWithdraw) location.reload();
   }
 
   function choose(value: (category: ConsentCategory, previous: boolean | undefined) => boolean, extra: Choices = {}): void {
