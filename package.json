@@ -1,0 +1,21 @@
+{
+  "name": "consentinel",
+  "version": "0.1.0",
+  "description": "Framework-free cookie consent for any JavaScript site: detects every cookie or storage write, lists it, classifies it and applies the GDPR/ePrivacy rule.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Jeremy Gachet",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "playwright": "^1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48"
+  }
+}
