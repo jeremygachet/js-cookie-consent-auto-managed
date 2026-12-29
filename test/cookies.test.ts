@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { cookieAttributes, cookieNames, deletionTargets, parseCookieWrite } from "../src/core/cookies.js";
+
+const NOW = Date.parse("2026-01-01T00:00:00Z");
+
+describe("parseCookieWrite", () => {
+  const p = (s: string) => parseCookieWrite(s, NOW);
+  it("extracts the name only", () => {
+    expect(p(" a = secret ; path=/")).toEqual({ name: "a", deletion: false });
+    expect(JSON.stringify(p("a=secret"))).not.toContain("secret");
+  });
+  it("has no name without =", () => expect(p("justavalue").name).toBe(""));
+  it.each(["a=; max-age=0", "a=1; Max-Age=-1", "a=1; expires=Thu, 01 Jan 1970 00:00:00 GMT"])("sees a deletion: %s", (s) => expect(p(s).deletion).toBe(true));
+  it("lets max-age win over expires", () => expect(p("a=1; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=60").deletion).toBe(false));
+  it("keeps future expiry as a write", () => expect(p("a=1; expires=Fri, 01 Jan 2100 00:00:00 GMT").deletion).toBe(false));
+});
+
+describe("cookie helpers", () => {
+  it("lists names", () => expect(cookieNames("a=1; b=2=3; nameless")).toEqual(["a", "b"]));
+  it("tries no domain and each parent, with each parent path", () => {
+    const { domains, paths } = deletionTargets("a.b.c", "/x/y/z");
+    expect(domains).toEqual(["", ".a.b.c", ".b.c"]);
+    expect(paths).toEqual(["/", "/x", "/x/", "/x/y", "/x/y/", "/x/y/z"]);
+  });
+  it("skips domains for IPs and localhost", () => {
+    expect(deletionTargets("127.0.0.1", "/").domains).toEqual([""]);
+    expect(deletionTargets("localhost", "/").domains).toEqual([""]);
+  });
+  it("builds Lax, path=/ attributes, Secure on https", () => {
+    expect(cookieAttributes(60, false)).toBe("; max-age=60; path=/; SameSite=Lax");
+    expect(cookieAttributes(60, true)).toContain("; Secure");
+  });
+});
