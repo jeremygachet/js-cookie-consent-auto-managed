@@ -236,3 +236,19 @@ describe("lifecycle and callbacks", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("sandboxed page", () => {
+  it("starts even when reading cookies throws, and keeps notifying", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    Object.defineProperty(Document.prototype, "cookie", { ...descriptor, get: () => { throw new Error("SecurityError"); } });
+    try {
+      const c = make({ registry });
+      expect(() => c.start()).not.toThrow();
+      c.open();
+      expect(c.state.open).toBe(true);
+      c.stop();
+    } finally {
+      Object.defineProperty(Document.prototype, "cookie", descriptor);
+    }
+  });
+});

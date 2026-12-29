@@ -185,9 +185,13 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     const revoked = setRecord(parseRecord(store.get(), now(), maxAgeDays));
     // One notification for the whole scan.
     batching = true;
-    for (const name of cookieNames(document.cookie)) {
-      const c = see(name, "cookie");
-      if (enforce && !allowed(c)) deleteCookie(name, guard!.writeCookie, location.hostname, location.pathname);
+    try {
+      for (const name of cookieNames(document.cookie)) {
+        const c = see(name, "cookie");
+        if (enforce && !allowed(c)) deleteCookie(name, guard!.writeCookie, location.hostname, location.pathname);
+      }
+    } catch {
+      /* cookies forbidden, as in a sandboxed frame */
     }
     for (const kind of ["local", "session"] as const) {
       try {
