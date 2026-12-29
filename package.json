@@ -2,9 +2,80 @@
   "name": "consentinel",
   "version": "0.1.0",
   "description": "Framework-free cookie consent for any JavaScript site: detects every cookie or storage write, lists it, classifies it and applies the GDPR/ePrivacy rule.",
-  "type": "module",
+  "keywords": [
+    "cookie",
+    "consent",
+    "gdpr",
+    "rgpd",
+    "eprivacy",
+    "cookie-banner",
+    "privacy"
+  ],
   "license": "MIT",
   "author": "Jeremy Gachet",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/adapters/react.d.ts",
+      "default": "./dist/adapters/react.js"
+    },
+    "./vue": {
+      "types": "./dist/adapters/vue.d.ts",
+      "default": "./dist/adapters/vue.js"
+    },
+    "./stimulus": {
+      "types": "./dist/adapters/stimulus.d.ts",
+      "default": "./dist/adapters/stimulus.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./consentinel.iife.js": "./dist/consentinel.iife.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "consentinel": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18.19"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "test:e2e": "vitest run -c vitest.e2e.config.ts",
+    "size": "node scripts/size.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run smoke"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.40",
+    "react": ">=18",
+    "vue": ">=3.3"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",

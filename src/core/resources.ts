@@ -96,7 +96,8 @@ export function createResources(hooks: ResourceHooks) {
       if (!reported.has(el)) {
         reported.add(el);
         const url = el.getAttribute("data-src");
-        hooks.found((url && hostOf(url)) || c.vendor || el.localName, c);
+        const host = url ? hostOf(url) : undefined;
+        hooks.found((host !== location.hostname && host) || c.vendor || el.localName, c);
       }
       if (activated.has(el) || !hooks.allowed(c)) continue;
       if (el instanceof HTMLScriptElement) {
@@ -177,7 +178,7 @@ export function createResources(hooks: ResourceHooks) {
     },
     stop(): void {
       undo.splice(0).forEach((fn) => fn());
-      held.clear();
+      // `held` is kept: nothing is released without consent, and a restart can still do it.
       running = false;
     },
   };

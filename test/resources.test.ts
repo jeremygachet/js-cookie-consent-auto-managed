@@ -82,3 +82,15 @@ describe("declarative markup", () => {
     await vi.waitFor(() => expect(holder.querySelector("img")!.getAttribute("src")).toBe("/p.gif"));
   });
 });
+
+describe("restart", () => {
+  it("still releases what was held before stop()", () => {
+    const c = make({ registry }).start();
+    const img = el("img");
+    img.src = "https://tracker.test/p.gif";
+    c.stop();
+    expect(img.getAttribute("src")).toBeNull();
+    c.start().acceptAll();
+    expect(img.getAttribute("src")).toBe("https://tracker.test/p.gif");
+  });
+});

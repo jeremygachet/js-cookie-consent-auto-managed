@@ -25,10 +25,18 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...
   return el;
 }
 
-/** One row per pattern: names seen under a declared pattern are not repeated. */
+/**
+ * One row per declared pattern, and a third-party resource only when no cookie
+ * or storage row already describes its provider.
+ */
 function rows(entries: readonly Entry[]): Entry[] {
   const patterns = new Set(entries.filter((e) => e.source === "declared" && e.name === e.pattern).map((e) => `${e.kind}|${e.pattern}`));
-  return entries.filter((e) => !(e.source === "declared" && e.name !== e.pattern && patterns.has(`${e.kind}|${e.pattern}`)));
+  const described = new Set(entries.filter((e) => e.kind !== "resource").map((e) => `${e.category}|${e.vendor}`));
+  return entries.filter((e) =>
+    e.kind === "resource"
+      ? !described.has(`${e.category}|${e.vendor}`)
+      : !(e.source === "declared" && e.name !== e.pattern && patterns.has(`${e.kind}|${e.pattern}`)),
+  );
 }
 
 export function mountBanner(consent: Consent, options: BannerOptions = {}): Banner {

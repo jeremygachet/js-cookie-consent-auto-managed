@@ -126,3 +126,16 @@ describe("mounting", () => {
     mountBanner(consent).destroy();
   });
 });
+
+describe("resource rows", () => {
+  it("lists a held resource only when nothing else describes its vendor", () => {
+    document.body.innerHTML =
+      '<script type="text/plain" data-consent="analytics" data-consent-vendor="Google">1</script>' +
+      '<script type="text/plain" data-consent="marketing" data-consent-vendor="Lonely" data-src="/own.js"></script>';
+    const { consent } = setup();
+    consent.open();
+    const names = [...root().querySelectorAll("tbody td:first-child")].map((td) => td.textContent);
+    expect(names).toEqual(["sess", "consentinel", "_ga", "Lonely"].sort((a, b) => names.indexOf(a) - names.indexOf(b)));
+    expect(names).toHaveLength(4);
+  });
+});

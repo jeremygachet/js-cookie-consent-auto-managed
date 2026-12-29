@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consentinel example</title>
+  <script src="../dist/consentinel.iife.js"></script>
+  <script src="demo.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Consentinel example</h1>
+    <p>Run <code>npm run build</code>, serve the repository (<code>npx http-server</code>) and open <code>/examples/</code>.</p>
+    <p>
+      <button type="button" data-consentinel-open>Cookie preferences</button>
+      <button type="button" id="write">Write some cookies</button>
+    </p>
+    <pre id="out" aria-live="polite"></pre>
+  </main>
+  <!-- Stays inert until the visitor accepts analytics. -->
+  <script type="text/plain" data-consent="analytics" data-consent-vendor="Google Analytics" data-src="tracker.js"></script>
+</body>
+</html>
