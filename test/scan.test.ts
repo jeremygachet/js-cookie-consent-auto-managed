@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { analyze, exitCode, merge, type Found } from "../src/scan.js";
+
+const found: Found[] = [
+  { name: "sid", kind: "cookie", httpOnly: true, domain: "a.test" },
+  { name: "_ga", kind: "cookie" },
+  { name: "_ga_X1", kind: "cookie" },
+  { name: "mystery", kind: "local" },
+  { name: "consentinel", kind: "cookie" },
+];
+const file = { registry: [{ name: "sid", category: "necessary" as const }] };
+
+describe("analyze", () => {
+  it("marks unlisted entries and early consent violations", () => {
+    const report = analyze(found, file.registry, {});
+    expect(report.unlisted.map((i) => i.name)).toEqual(["_ga", "_ga_X1", "mystery"]);
+    expect(report.violations.map((i) => i.name)).toEqual(["_ga", "_ga_X1"]);
+    expect(exitCode(report.unlisted, report.violations)).toBe(1);
+    expect(analyze(found, file.registry, { accept: true }).violations).toEqual([]);
+    expect(exitCode([], [])).toBe(0);
+  });
+});
+
+describe("merge", () => {
+  it("adds recognised entries to registry and unknown ones to toReview only", () => {
+    const report = analyze(found, file.registry, {});
+    const out = merge(file, report);
+    expect(out.registry.map((d) => [d.name, d.category])).toEqual([["sid", "necessary"], ["_ga", "analytics"], ["_ga_*", "analytics"]]);
+    expect(out.toReview.map((r) => r.name)).toEqual(["mystery"]);
+    expect(merge(out, analyze(found, out.registry, {}))).toEqual(out);
+  });
+  it("merges kinds of one vendor pattern into one declaration", () => {
+    const out = merge({ registry: [] }, analyze([{ name: "ajs_user_id", kind: "cookie" }, { name: "ajs_user_id", kind: "local" }], [], {}));
+    expect(out.registry).toHaveLength(1);
+    expect(out.registry[0]!.kind).toEqual(["cookie", "local"]);
+  });
+});

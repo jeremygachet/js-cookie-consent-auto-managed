@@ -1,0 +1,96 @@
+import { Registry, suggest } from "./core/registry.js";
+import { DEFAULT_KEY } from "./core/record.js";
+import type { Declaration, Kind } from "./core/types.js";
+
+export interface Found {
+  name: string;
+  kind: Kind;
+  domain?: string;
+  httpOnly?: boolean;
+}
+
+export interface Item extends Found {
+  category: string;
+  vendor?: string;
+  source: "declared" | "signature" | "unknown";
+  pattern?: string;
+  purpose?: Declaration["purpose"];
+  suggestion?: string;
+  listed: boolean;
+  requiresConsent: boolean;
+}
+
+export interface Review {
+  name: string;
+  kind: Kind;
+  domain?: string;
+  suggestion?: string;
+}
+
+export interface RegistryFile {
+  registry: Declaration[];
+  toReview?: Review[];
+}
+
+export function analyze(found: Found[], declarations: Declaration[], options: { accept?: boolean; storageKey?: string }) {
+  const registry = new Registry(declarations, options.storageKey ?? DEFAULT_KEY);
+  const seen = new Set<string>();
+  const items: Item[] = [];
+  for (const f of found) {
+    const key = `${f.kind}|${f.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const c = registry.classify(f.name, f.kind);
+    const suggestion =
+      c.source === "unknown" ? (suggest(f.name)?.category ?? (f.domain ? registry.byHost(f.domain.replace(/^\./, ""))?.category : undefined)) : undefined;
+    items.push({
+      ...f,
+      category: c.category,
+      vendor: c.vendor,
+      source: c.source,
+      pattern: c.pattern,
+      purpose: c.purpose,
+      ...(suggestion && { suggestion }),
+      listed: c.source === "declared",
+      requiresConsent: c.source !== "unknown" && !c.exempt,
+    });
+  }
+  return {
+    items,
+    unlisted: items.filter((i) => !i.listed),
+    // Unless the scanner accepted, everything it saw was there before any choice.
+    violations: options.accept ? [] : items.filter((i) => i.requiresConsent),
+  };
+}
+
+export const exitCode = (unlisted: unknown[], violations: unknown[]): 0 | 1 => (unlisted.length || violations.length ? 1 : 0);
+
+/** Recognised entries go to `registry`; unknown ones only ever to `toReview`. */
+export function merge(file: RegistryFile, report: ReturnType<typeof analyze>): Required<RegistryFile> {
+  const registry = file.registry.map((d) => ({ ...d }));
+  const added = new Map<string, Declaration>();
+  const review = new Map((file.toReview ?? []).map((r) => [`${r.kind}|${r.name}`, r]));
+  for (const item of report.items) {
+    const key = `${item.kind}|${item.name}`;
+    if (item.source !== "unknown") review.delete(key);
+    else review.set(key, { name: item.name, kind: item.kind, ...(item.domain && { domain: item.domain }), ...(item.suggestion && { suggestion: item.suggestion }) });
+    if (item.source !== "signature") continue;
+    const pattern = item.pattern!;
+    const existing = added.get(pattern);
+    if (existing) {
+      const kinds = ([] as Kind[]).concat(existing.kind ?? "cookie");
+      if (!kinds.includes(item.kind)) existing.kind = [...kinds, item.kind];
+      continue;
+    }
+    const declaration: Declaration = {
+      name: pattern,
+      ...(item.kind !== "cookie" && { kind: item.kind }),
+      category: item.category as Declaration["category"],
+      ...(item.vendor && { vendor: item.vendor }),
+      ...(item.purpose && { purpose: item.purpose }),
+    };
+    added.set(pattern, declaration);
+    registry.push(declaration);
+  }
+  return { registry, toReview: [...review.values()] };
+}
