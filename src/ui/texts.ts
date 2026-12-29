@@ -1,0 +1,63 @@
+import type { Lang } from "../core/types.js";
+
+const en = {
+  label: "Cookie consent",
+  message: "We use cookies and similar storage to run this site and, with your agreement, for the purposes you can choose.",
+  privacy: "Privacy policy",
+  accept: "Accept all",
+  refuse: "Reject all",
+  customize: "Choose",
+  title: "Your cookie preferences",
+  intro: "Turn on only what you agree to. You can change this at any time.",
+  save: "Save my choices",
+  close: "Close",
+  reopen: "Cookies",
+  alwaysActive: "Always active",
+  necessary: "Necessary",
+  necessaryHelp: "Required for the site to work.",
+  functional: "Functional",
+  functionalHelp: "Comfort features such as preferences and chat.",
+  analytics: "Analytics",
+  analyticsHelp: "Measure how the site is used.",
+  marketing: "Marketing",
+  marketingHelp: "Advertising and tracking across sites.",
+  unclassified: "Blocked (unclassified)",
+  unclassifiedHelp: "Not yet identified by the site, so refused.",
+  name: "Name",
+  vendor: "Provider",
+  purpose: "Purpose",
+  duration: "Duration",
+};
+
+export type Texts = typeof en;
+
+const fr: Texts = {
+  label: "Consentement aux cookies",
+  message: "Nous utilisons des cookies et des stockages similaires pour faire fonctionner ce site et, avec votre accord, pour les finalités de votre choix.",
+  privacy: "Politique de confidentialité",
+  accept: "Tout accepter",
+  refuse: "Tout refuser",
+  customize: "Choisir",
+  title: "Vos préférences de cookies",
+  intro: "N’activez que ce que vous acceptez. Vous pouvez changer d’avis à tout moment.",
+  save: "Enregistrer mes choix",
+  close: "Fermer",
+  reopen: "Cookies",
+  alwaysActive: "Toujours actifs",
+  necessary: "Nécessaires",
+  necessaryHelp: "Indispensables au fonctionnement du site.",
+  functional: "Fonctionnels",
+  functionalHelp: "Confort d’utilisation : préférences, messagerie.",
+  analytics: "Mesure d’audience",
+  analyticsHelp: "Comprendre comment le site est utilisé.",
+  marketing: "Publicité",
+  marketingHelp: "Publicité et suivi entre sites.",
+  unclassified: "Bloqués (non classés)",
+  unclassifiedHelp: "Pas encore identifiés par le site, donc refusés.",
+  name: "Nom",
+  vendor: "Fournisseur",
+  purpose: "Finalité",
+  duration: "Durée",
+};
+
+export const texts: Record<Lang, Texts> = { en, fr };

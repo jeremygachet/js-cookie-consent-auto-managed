@@ -1,0 +1,128 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Declaration } from "../src/core/types.js";
+import { mountBanner as mount, type Banner } from "../src/ui/banner.js";
+import { make, quiet, reset } from "./helpers.js";
+
+const banners: Banner[] = [];
+const mountBanner: typeof mount = (...args) => { const b = mount(...args); banners.push(b); return b; };
+afterEach(() => { banners.splice(0).forEach((b) => b.destroy()); reset(); });
+
+const registry: Declaration[] = [
+  { name: "sess", category: "necessary" },
+  { name: "_ga", category: "analytics", vendor: "Google", purpose: { fr: "Mesure", en: "Measure" }, duration: "13 months" },
+];
+const root = () => document.querySelector("[data-consentinel-host]")!.shadowRoot!;
+const q = <T extends Element = HTMLElement>(s: string) => root().querySelector<T & HTMLElement>(s)!;
+const button = (part: string) => q<HTMLButtonElement>(`button[part~="${part}"]`);
+const layer = () => q('[part="banner"]');
+const panel = () => q('[role="dialog"]');
+const closed = () => panel().parentElement!.hidden;
+const setup = (options = {}, ui = {}) => {
+  const consent = make({ registry, ...options }).start();
+  return { consent, handle: mountBanner(consent, ui) };
+};
+
+describe("first layer", () => {
+  it("shows refuse and accept with the same class, then hides after a choice", () => {
+    const { consent } = setup({}, { privacyUrl: "/privacy" });
+    expect(layer().hidden).toBe(false);
+    expect(layer().getAttribute("aria-label")).toBeTruthy();
+    expect(button("refuse").className).toBe(button("accept").className);
+    expect(button("refuse").textContent).toBe("Reject all");
+    expect(q<HTMLAnchorElement>("a").getAttribute("href")).toBe("/privacy");
+    button("accept").click();
+    expect(consent.state.choices.analytics).toBe(true);
+    expect(layer().hidden).toBe(true);
+  });
+  it("stays hidden when nothing needs consent", () => {
+    mountBanner(make({}).start());
+    expect(layer().hidden).toBe(true);
+  });
+  it("follows <html lang> and accepts text overrides", () => {
+    document.documentElement.lang = "fr-FR";
+    setup({}, { texts: { accept: "Oui à tout" } });
+    expect(button("refuse").textContent).toBe("Tout refuser");
+    expect(button("accept").textContent).toBe("Oui à tout");
+    document.documentElement.removeAttribute("lang");
+  });
+  it("uses no style attribute, no <style> and renders site strings as text", () => {
+    quiet();
+    const { consent } = setup({ registry: [{ name: "x", category: "marketing", vendor: "<img src=1 onerror=alert(1)>" }] });
+    consent.open();
+    expect(root().querySelectorAll("style, [style], img")).toHaveLength(0);
+    expect(panel().textContent).toContain("<img src=1");
+  });
+});
+
+describe("panel", () => {
+  it("has one unchecked switch per category with entries, and a table of entries", () => {
+    quiet();
+    const { consent } = setup();
+    document.cookie = "mystery=1";
+    button("customize").click();
+    const boxes = root().querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect([...boxes].map((b) => [b.dataset.category, b.checked])).toEqual([["analytics", false]]);
+    for (const text of ["Always active", "sess", "_ga", "Google", "Measure", "13 months", "mystery", "Blocked"]) {
+      expect(panel().textContent).toContain(text);
+    }
+    boxes[0]!.click();
+    button("save").click();
+    expect(consent.state.choices).toEqual({ analytics: true });
+    expect(closed()).toBe(true);
+  });
+  it("keeps a pending switch when a new entry appears, and shows one row per pattern", () => {
+    quiet();
+    setup({ registry: [{ name: "_g_*", category: "analytics" }] });
+    button("customize").click();
+    q<HTMLInputElement>("input").click();
+    document.cookie = "_g_1=1";
+    document.cookie = "other=1";
+    expect(q<HTMLInputElement>("input").checked).toBe(true);
+    expect(panel().textContent).not.toContain("_g_1");
+  });
+  it("closes on Escape without choosing and returns focus", () => {
+    const opener = document.createElement("button");
+    opener.setAttribute("data-consentinel-open", "");
+    document.body.append(opener);
+    const { consent } = setup();
+    opener.focus();
+    opener.click();
+    expect(closed()).toBe(false);
+    expect(panel().contains(root().activeElement)).toBe(true);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(closed()).toBe(true);
+    expect(consent.state.status).toBe("undecided");
+    expect(document.activeElement).toBe(opener);
+  });
+  it("traps focus", () => {
+    setup();
+    button("customize").click();
+    const focusables = panel().querySelectorAll<HTMLElement>("button, input, a[href]");
+    const last = focusables[focusables.length - 1]!;
+    last.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    expect(root().activeElement).toBe(focusables[0]);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }));
+    expect(root().activeElement).toBe(last);
+  });
+});
+
+describe("mounting", () => {
+  it("offers a floating button on request", () => {
+    const { consent } = setup({}, { floatingButton: true });
+    expect(button("floating-button").hidden).toBe(true);
+    consent.refuseAll();
+    expect(button("floating-button").hidden).toBe(false);
+    button("floating-button").click();
+    expect(closed()).toBe(false);
+  });
+  it("mounts once, remounts after the body is replaced, and destroys", async () => {
+    const { consent, handle } = setup();
+    expect(mountBanner(consent)).toBe(handle);
+    document.documentElement.replaceChild(document.createElement("body"), document.body);
+    await vi.waitFor(() => expect(document.querySelectorAll("[data-consentinel-host]")).toHaveLength(1));
+    handle.destroy();
+    expect(document.querySelector("[data-consentinel-host]")).toBeNull();
+    mountBanner(consent).destroy();
+  });
+});
