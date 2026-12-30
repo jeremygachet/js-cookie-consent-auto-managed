@@ -2,6 +2,13 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Every button of the banner and of the preferences panel stays visible on small phones, in landscape and when zoomed: the text scrolls, the buttons do not.
+- Refuse and accept share one row on phones, which makes the banner shorter. In landscape the three buttons do.
+- The banner and the reopen button keep clear of the home indicator on pages that use `viewport-fit=cover`.
+- The page no longer scrolls behind the panel when its end is reached.
+
 ## 1.0.0 (2026-12-29)
 
 First public version.

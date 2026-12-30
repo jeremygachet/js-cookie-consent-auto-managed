@@ -200,6 +200,58 @@ describe("accessibility", () => {
   });
 });
 
+describe("small screens", () => {
+  /** Labels of the buttons of a layer that a visitor cannot see and press without scrolling. */
+  const unreachable = (layer: string) =>
+    page.evaluate((selector) => {
+      const root = document.querySelector("[data-consent-host]")!.shadowRoot!;
+      return Array.from(root.querySelectorAll<HTMLElement>(`${selector} button`))
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return ![r.top + 2, r.bottom - 2].every((y) => root.elementFromPoint(r.left + r.width / 2, y) === b);
+        })
+        .map((b) => b.textContent);
+    }, layer);
+
+  for (const template of ["card", "bar", "glass", "center", "paper", "arcade"]) {
+    it(`${template}: shows every button without scrolling, in every language`, async () => {
+      for (const [width, height] of [[320, 568], [375, 667], [667, 375]] as const) {
+        await page.setViewportSize({ width, height });
+        for (const lang of ["en", "fr", "de", "es", "it"]) {
+          await context.clearCookies();
+          await open(`/?template=${template}&lang=${lang}`);
+          const where = `${width}x${height} ${lang}`;
+          expect(await unreachable(".banner"), `banner ${where}`).toEqual([]);
+          await page.locator("[data-consent-open]").evaluate((el: HTMLElement) => el.click());
+          expect(await unreachable(".panel"), `panel ${where}`).toEqual([]);
+          // No strip of text may show between the buttons and the lower edge.
+          const gap = await page.evaluate(() => {
+            const panel = document.querySelector("[data-consent-host]")!.shadowRoot!.querySelector(".panel")!;
+            const edge = panel.getBoundingClientRect().bottom - parseFloat(getComputedStyle(panel).borderBottomWidth);
+            return Math.abs(edge - panel.querySelector(".actions")!.getBoundingClientRect().bottom);
+          });
+          expect(gap, `gap ${where}`).toBeLessThan(1);
+        }
+      }
+    });
+  }
+
+  it("never hides the focused switch behind the buttons", async () => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open("/?lang=fr");
+    await button("Choisir").click();
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Tab");
+      const hidden = await page.evaluate(() => {
+        const root = document.querySelector("[data-consent-host]")!.shadowRoot!;
+        const focused = root.activeElement!.getBoundingClientRect();
+        return focused.bottom > root.querySelector(".panel .actions")!.getBoundingClientRect().top;
+      });
+      expect(hidden).toBe(false);
+    }
+  });
+});
+
 describe("example page", () => {
   it("runs", async () => {
     await open("/examples/");
