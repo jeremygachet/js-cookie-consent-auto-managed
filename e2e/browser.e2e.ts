@@ -236,6 +236,33 @@ describe("small screens", () => {
     });
   }
 
+  it("gives refuse and accept the same look in every template, light and dark", async () => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const template of ["card", "bar", "glass", "center", "paper", "arcade"]) {
+        await context.clearCookies();
+        await open(`/?template=${template}`);
+        const look = (name: string) =>
+          button(name).evaluate((el) => {
+            const s = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            return [Math.round(r.width), Math.round(r.height), Math.round(r.top), s.backgroundColor, s.color, s.font, s.border, s.boxShadow, s.clipPath, s.opacity];
+          });
+        expect(await look("Accept all"), `${template} ${colorScheme}`).toEqual(await look("Reject all"));
+      }
+    }
+  });
+
+  it("goes away after its closing fade when motion is allowed", async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open();
+    await button("Choose").click();
+    await expect.poll(() => dialog().isVisible()).toBe(true);
+    await expect.poll(() => banner().isVisible()).toBe(false);
+    await dialog().getByRole("button", { name: "Reject all" }).click();
+    await expect.poll(() => dialog().isVisible()).toBe(false);
+  });
+
   it("never hides the focused switch behind the buttons", async () => {
     await page.setViewportSize({ width: 320, height: 568 });
     await open("/?lang=fr");

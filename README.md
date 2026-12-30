@@ -8,8 +8,8 @@ Works with **React, Next.js, Vue, Nuxt, Svelte, Angular, Solid, Stimulus, Rails,
 web components, **Salesforce Experience Cloud**.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/templates-dark.png">
-  <img alt="Six cookie banner templates: card, bar, glass, center, paper and arcade" src="docs/images/templates.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/templates-dark.webp">
+  <img alt="Six cookie banner templates: card, bar, glass, center, paper and arcade" src="docs/images/templates.webp">
 </picture>
 
 - **Automatic**: notices every new cookie, `localStorage` and `sessionStorage` write, and names the vendor when it
@@ -342,12 +342,12 @@ you declare it.
 
 | `template` | Look | Entrance |
 | --- | --- | --- |
-| `card` (default) | sober card in a corner | rises |
-| `bar` | strip across the bottom | slides up |
-| `glass` | translucent sheet | comes into focus |
-| `center` | in the middle of the screen | pops |
-| `paper` | warm note, for stories and children's sites | drops and settles |
-| `arcade` | hard pixels, for games | steps in |
+| `card` (default) | sober card in a corner, with soft depth | rises |
+| `bar` | dark strip across the bottom, in three columns on a large screen | slides up |
+| `glass` | translucent pane that takes the colours of the page | comes into focus |
+| `center` | in the middle of the screen, under a bitten cookie | pops |
+| `paper` | page of a squared school notebook, for stories and children's sites | drops and settles |
+| `arcade` | pixel corners and a title bar, for games | steps in |
 
 All of them support dark mode (tell the browser that your site does, with `:root { color-scheme: light dark; }`), phones and `prefers-reduced-motion`. "Reject all" and "Accept all" always share the
 same style, size and level: no template and no variable can make one stand out.
@@ -370,13 +370,13 @@ Set any variable on `:root`:
 | `--consent-text` | text colour | near black, near white in dark mode |
 | `--consent-accent` | buttons and switches | dark blue, light blue in dark mode |
 | `--consent-accent-text` | text on the buttons | white, dark blue in dark mode |
-| `--consent-border` | border colour | grey |
+| `--consent-border` | border and separator colour | light grey, dark grey in dark mode |
 | `--consent-border-width` | border width | `1px` |
-| `--consent-radius` | corners of the banner | `14px` |
-| `--consent-button-radius` | corners of the buttons | `9px` |
+| `--consent-radius` | corners of the banner | `18px` |
+| `--consent-button-radius` | corners of the buttons | `10px` |
 | `--consent-opacity` | opacity of the banner background | `100%` |
 | `--consent-blur` | blur behind a transparent banner | `0px` |
-| `--consent-shadow` | shadow | `0 12px 40px rgb(0 0 0 / .22)` |
+| `--consent-shadow` | shadow | two soft layers |
 | `--consent-backdrop` | veil behind the preferences panel | translucent black |
 | `--consent-font` | font family | `system-ui, sans-serif` |
 | `--consent-title-font` | font family of the titles | same as the text |
@@ -396,7 +396,8 @@ with `banner: { css: "…" }`:
 [data-consent-host]::part(button) { text-transform: uppercase; }
 ```
 
-Check the contrast after changing colours, and keep refusing as visible as accepting.
+Set `--consent-accent` and `--consent-accent-text` together, and `--consent-surface` with `--consent-text`: the defaults
+of a template go in pairs. Check the contrast after changing colours, and keep refusing as visible as accepting.
 
 **Languages**: English, French, German, Spanish and Italian, chosen from the `lang` attribute of the page. Force one with
 `banner: { lang: "fr" }`, and replace any text with `banner: { texts: { message: "…" } }`.
