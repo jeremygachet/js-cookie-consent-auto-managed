@@ -132,7 +132,7 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
     const categories = (["functional", "analytics", "marketing"] as const).filter((c) => state.entries.some((e) => e.category === c && !e.exempt));
     if (categories.join() === asked) return;
     asked = categories.join();
-    purposes.replaceChildren(...categories.map((c) => h("li", {}, h("strong", {}, t[c]), lang === "fr" ? "\u00a0: " : ": ", t[`${c}Help`])));
+    purposes.replaceChildren(...categories.map((c) => h("li", {}, h("strong", {}, t[c]), h("span", { class: "colon" }, lang === "fr" ? "\u00a0: " : ": "), h("span", {}, t[`${c}Help`]))));
   }
 
   /** What the visitor reads about an entry. An entry the site declares without a vendor is its own. */
