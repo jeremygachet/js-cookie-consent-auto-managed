@@ -14,7 +14,10 @@ export const templateCss = `
   --t-width: 100%; --t-offset: 0px; --t-radius: 0px; --t-button-radius: 6px; --t-shadow: 0 -6px 28px rgb(0 0 0 / .16);
   --t-enter: consent-slide; --t-duration: .45s;
 }
-:host([data-template="bar"]) .banner { border-width: var(--border-width) 0 0; }
+:host([data-template="bar"]) .banner {
+  --safe: env(safe-area-inset-bottom, 0px);
+  bottom: 0; border-width: var(--border-width) 0 0; padding-bottom: calc(var(--space) + var(--safe));
+}
 :host([data-template="bar"]) .panel { border-radius: var(--consent-radius, 10px); }
 @media (min-width: 900px) {
   :host([data-template="bar"]) .banner { display: flex; align-items: center; justify-content: center; gap: 40px; }

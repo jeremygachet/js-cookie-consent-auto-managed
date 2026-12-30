@@ -31,8 +31,8 @@ export const css = `
 }
 [hidden] { display: none !important; }
 .banner {
-  position: fixed; z-index: var(--z); inset: auto auto var(--offset) var(--offset);
-  width: min(var(--width), 100% - 2 * var(--offset)); max-height: min(80vh, 100% - 2 * var(--offset)); overflow: auto; padding: var(--space);
+  position: fixed; z-index: var(--z); inset: auto auto calc(var(--offset) + env(safe-area-inset-bottom, 0px)) var(--offset);
+  width: min(var(--width), 100% - 2 * var(--offset)); max-height: min(80vh, 100% - 2 * var(--offset)); overflow: auto; overscroll-behavior: contain; padding: var(--space);
   background: var(--background); backdrop-filter: blur(var(--blur));
   border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
@@ -41,12 +41,12 @@ p { margin: 0 0 12px; }
 a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 button {
-  font: inherit; font-weight: 600; min-height: 44px; min-width: 44px; padding: 8px 16px; cursor: pointer;
+  font: inherit; font-weight: 600; min-height: 44px; min-width: 44px; padding: 8px 6px; cursor: pointer;
   border: 2px solid var(--accent); border-radius: var(--button-radius); background: transparent; color: var(--text);
 }
-.choice { flex: 1 1 150px; background: var(--accent); color: var(--accent-text); }
+.choice { flex: 1 1 110px; background: var(--accent); color: var(--accent-text); }
 .secondary { flex: 1 1 100%; }
-.panel .secondary { flex: 1 1 150px; }
+.panel .secondary { flex: 1 1 110px; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .panel:focus-visible { outline: none; }
 .backdrop {
@@ -54,9 +54,29 @@ button {
   padding: 12px; background: var(--consent-backdrop, var(--t-backdrop, rgb(0 0 0 / .55)));
 }
 .panel {
-  width: 100%; max-width: 720px; max-height: 100%; overflow: auto; padding: var(--space);
+  width: 100%; max-width: 720px; max-height: 100%; overflow: auto; overscroll-behavior: contain; padding: var(--space);
   background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
+/*
+ * The buttons stay in view while the text scrolls under them. The negative offsets cover the padding of the scroller,
+ * and scroll-padding keeps a focused switch above the buttons. --safe is the area of the home indicator, on "bar".
+ */
+.panel { scroll-padding-bottom: 200px; }
+.panel .actions {
+  position: sticky; bottom: calc(-1 * var(--space)); margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
+  padding: 12px var(--space); background: var(--surface); border-top: 1px solid var(--border);
+}
+@media (max-width: 480px), (max-height: 600px) {
+  .banner { --space: min(var(--consent-space, var(--t-space, 20px)), 20px); }
+  .banner .actions {
+    position: sticky; bottom: calc(-1 * var(--space) - var(--safe, 0px));
+    margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space) - var(--safe, 0px));
+    padding: 10px var(--space) calc(var(--space) + var(--safe, 0px)); background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .banner .purposes { margin-bottom: 12px; }
+}
+@media (max-height: 480px) and (min-width: 480px) { .banner .secondary { flex: 1 1 110px; } }
 h2, h3 { font-family: var(--title-font); font-weight: 700; }
 h2 { margin: 0 0 8px; font-size: 1.3em; line-height: 1.25; text-wrap: balance; }
 h3 { margin: 0; font-size: 1em; }
@@ -85,8 +105,8 @@ th, td { text-align: left; vertical-align: top; padding: 4px 8px 4px 0; }
   td::before { content: attr(data-label) ": "; font-weight: 700; }
 }
 .floating {
-  position: fixed; z-index: var(--z); left: var(--offset); bottom: var(--offset);
-  background: var(--surface); border-width: var(--border-width); border-color: var(--border); box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+  position: fixed; z-index: var(--z); left: var(--offset); bottom: calc(var(--offset) + env(safe-area-inset-bottom, 0px));
+  padding-inline: 16px; background: var(--surface); border-width: var(--border-width); border-color: var(--border); box-shadow: 0 2px 10px rgb(0 0 0 / .18);
 }
 @media (hover: hover) {
   .choice:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
