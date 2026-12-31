@@ -6,8 +6,11 @@ import { resolveLang, texts as builtIn, type Texts } from "./texts.js";
 
 /** Options of the built-in interface. */
 export interface BannerOptions {
-  /** Look and animation. Default: `"card"`. */
-  template?: Template;
+  /**
+   * Look and animation. Default: `"card"`. A name of your own starts from the look of `card`: give it its variables in
+   * your style sheet, under `[data-consent-host][data-template="your-name"]`.
+   */
+  template?: Template | (string & {});
   /** Default: the language of `<html lang>`, then English. */
   lang?: Lang;
   /** Replaces some of the built-in texts. */

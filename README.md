@@ -17,7 +17,7 @@ web components, **Salesforce Experience Cloud**.
 - **Strict**: an unknown cookie is refused. It is never called "necessary" by guesswork: only your own declaration
   can do that.
 - **Complete**: one component handles detection, blocking, deletion, banner, preferences, storage and proof.
-- **Yours**: six animated templates, 21 CSS variables, five languages, every text replaceable.
+- **Yours**: six animated templates, 41 CSS variables, five languages, every text replaceable.
 - **Tested**: every line and branch is covered by tests, plus end-to-end tests in Chromium with a strict
   Content-Security-Policy and accessibility checks.
 
@@ -352,52 +352,202 @@ you declare it.
 All of them support dark mode (tell the browser that your site does, with `:root { color-scheme: light dark; }`), phones and `prefers-reduced-motion`. "Reject all" and "Accept all" always share the
 same style, size and level: no template and no variable can make one stand out.
 
-Set any variable on `:root`:
+### Variables
+
+Every template reads the same 41 variables. They are standard CSS custom properties: no build step and no preprocessor
+is needed, and they can change while the page runs. Set any of them on `:root`:
 
 ```css
 :root {
   --consent-accent: #0b5d4b;
+  --consent-accent-text: #ffffff;
   --consent-radius: 20px;
   --consent-font: "Inter", sans-serif;
-  --consent-opacity: 85%;
-  --consent-blur: 12px;
 }
 ```
 
-| Variable | Controls | Default (`card`) |
+The defaults below are those of `card`. The other templates have their own.
+
+**Colours**
+
+| Variable | Controls | Default |
 | --- | --- | --- |
 | `--consent-surface` | background colour | white, dark grey in dark mode |
 | `--consent-text` | text colour | near black, near white in dark mode |
+| `--consent-muted` | secondary text of the panel | the text, softened |
 | `--consent-accent` | buttons and switches | dark blue, light blue in dark mode |
 | `--consent-accent-text` | text on the buttons | white, dark blue in dark mode |
-| `--consent-border` | border and separator colour | light grey, dark grey in dark mode |
-| `--consent-border-width` | border width | `1px` |
-| `--consent-radius` | corners of the banner | `18px` |
-| `--consent-button-radius` | corners of the buttons | `10px` |
+| `--consent-border` | borders and separators | light grey, dark grey in dark mode |
+| `--consent-focus` | ring around the focused element | the text colour |
+| `--consent-backdrop` | veil behind the panel | translucent black |
+| `--consent-background-image` | gradient or image over the background colour | `none` |
 | `--consent-opacity` | opacity of the banner background | `100%` |
 | `--consent-blur` | blur behind a transparent banner | `0px` |
-| `--consent-shadow` | shadow | two soft layers |
-| `--consent-backdrop` | veil behind the preferences panel | translucent black |
+| `--consent-saturate` | saturation behind a transparent banner | `1` |
+| `--consent-shadow` | shadow of the banner and the panel | two soft layers |
+
+**Text**
+
+| Variable | Controls | Default |
+| --- | --- | --- |
 | `--consent-font` | font family | `system-ui, sans-serif` |
+| `--consent-font-size` | base text size: the other sizes follow | `15px` |
+| `--consent-line-height` | line height | `1.5` |
 | `--consent-title-font` | font family of the titles | same as the text |
-| `--consent-font-size` | base text size | `15px` |
+| `--consent-title-size` | size of the main title | `1.3em` |
+| `--consent-title-weight` | weight of the titles | `700` |
+| `--consent-align` | alignment of the title and the message | `start` |
+
+**Shape and size**
+
+| Variable | Controls | Default |
+| --- | --- | --- |
+| `--consent-radius` | corners of the banner and the panel | `18px` |
+| `--consent-panel-radius` | corners of the panel alone | same as the banner |
+| `--consent-border-width` | width of the outer border | `1px` |
 | `--consent-space` | inner spacing | `20px` |
 | `--consent-width` | width of the banner | `440px` |
+| `--consent-panel-width` | widest size of the panel | `720px` |
+
+**Buttons**
+
+| Variable | Controls | Default |
+| --- | --- | --- |
+| `--consent-button-radius` | corners | `10px` |
+| `--consent-button-border-width` | border width | `2px` |
+| `--consent-button-height` | smallest height, never under `44px` | `44px` |
+| `--consent-button-weight` | font weight | `600` |
+| `--consent-button-transform` | `uppercase`, for example | `none` |
+| `--consent-button-shadow` | shadow of "Reject all" and "Accept all" | `none` |
+
+**Position**
+
+| Variable | Controls | Default |
+| --- | --- | --- |
 | `--consent-offset` | distance to the edges of the screen | `16px` |
-| `--consent-duration` | length of the animation | `.4s` |
-| `--consent-easing` | rhythm of the animation | `cubic-bezier(.2, .9, .3, 1)` |
+| `--consent-inset` | place of the banner: top, right, bottom, left | bottom left corner |
+| `--consent-margin` | outer margin: `auto` centres between two edges | `0` |
+| `--consent-floating-inset` | place of the permanent button | bottom left corner |
 | `--consent-z` | stacking order | `2147483000` |
 
-For more, style the parts (`banner`, `title`, `message`, `purposes`, `panel`, `backdrop`, `category`, `switch`,
-`privacy-link`, `button`, `accept`, `refuse`, `customize`, `save`, `close`, `floating-button`) or pass your own rules
-with `banner: { css: "…" }`:
+**Animation**
 
-```css
-[data-consent-host]::part(button) { text-transform: uppercase; }
+| Variable | Controls | Default |
+| --- | --- | --- |
+| `--consent-enter` | entrance of the banner | `consent-rise` |
+| `--consent-enter-panel` | entrance of the panel | `consent-zoom` |
+| `--consent-duration` | length | `.4s` |
+| `--consent-easing` | rhythm | `cubic-bezier(.2, .9, .3, 1)` |
+
+The entrances are `consent-rise`, `consent-zoom`, `consent-fade`, `consent-slide`, `consent-focus`, `consent-pop`,
+`consent-drop`, `consent-insert` and `none`.
+
+Go in pairs: `--consent-accent` with `--consent-accent-text`, `--consent-surface` with `--consent-text`. Check the
+contrast after changing colours. For a value that differs in dark mode, use `light-dark(#ffffff, #17181c)`.
+
+### Create your own template
+
+A template is a name and some variables. Give the name to the banner, then write its variables under that name. What you
+leave out keeps the look of `card`:
+
+```js
+createCookieConsent({ banner: { template: "ocean" } }).start();
 ```
 
-Set `--consent-accent` and `--consent-accent-text` together, and `--consent-surface` with `--consent-text`: the defaults
-of a template go in pairs. Check the contrast after changing colours, and keep refusing as visible as accepting.
+```css
+[data-consent-host][data-template="ocean"] {
+  --consent-surface: light-dark(#f2fafc, #06222d);
+  --consent-text: light-dark(#06222d, #e6f6fa);
+  --consent-accent: light-dark(#00506e, #7fd6ee);
+  --consent-accent-text: light-dark(#ffffff, #06222d);
+  --consent-border: light-dark(#9ccbd8, #1f5566);
+  --consent-radius: 24px;
+  --consent-button-radius: 999px;
+  --consent-width: 520px;
+  --consent-inset: auto 0 24px;   /* bottom… */
+  --consent-margin: 0 auto;       /* …and centred */
+  --consent-enter: consent-pop;
+}
+```
+
+To start from another built-in template, keep its name and use `[data-template="paper"]` as the selector. These
+variables win over those of `:root`.
+
+### With Sass, Less, PostCSS or Tailwind
+
+The module has no preprocessor of its own. Yours only has to write the variables above. The one trap: Sass and Less copy
+the value of a custom property as it is, so a variable of theirs has to be interpolated.
+
+```scss
+// Sass
+$brand: #0b5d4b;
+
+:root {
+  --consent-accent: #{$brand}; // not $brand, which would be copied as text
+}
+```
+
+```less
+// Less
+@brand: #0b5d4b;
+
+:root {
+  --consent-accent: @{brand};
+}
+```
+
+With Sass, one map can hold all your templates:
+
+```scss
+@use "sass:meta";
+
+$templates: (
+  "ocean": (
+    "accent": #00506e,
+    "accent-text": #ffffff,
+    "radius": 24px,
+    "font": ("Inter", sans-serif),
+  ),
+  "forest": (
+    "accent": #0b5d4b,
+    "accent-text": #ffffff,
+    "radius": 8px,
+  ),
+);
+
+@each $name, $variables in $templates {
+  [data-consent-host][data-template="#{$name}"] {
+    @each $variable, $value in $variables {
+      --consent-#{$variable}: #{meta.inspect($value)}; // `inspect` keeps the quotes of font names
+    }
+  }
+}
+```
+
+With PostCSS, Tailwind or any design system that already has CSS variables, refer to them:
+
+```css
+:root {
+  --consent-accent: var(--color-brand-600);
+  --consent-font: var(--font-sans);
+}
+```
+
+These rules belong in the global style sheet of the site, not in a CSS module or a scoped `<style>` of a component.
+
+### Beyond the variables
+
+Style the parts (`banner`, `title`, `message`, `purposes`, `panel`, `backdrop`, `category`, `switch`,
+`privacy-link`, `button`, `accept`, `refuse`, `customize`, `save`, `close`, `floating-button`) or pass your own rules
+with `banner: { css: "…" }`, where you can also declare the `@keyframes` of an entrance of your own:
+
+```css
+[data-consent-host]::part(title) { text-transform: uppercase; }
+```
+
+Whatever you change, keep refusing as visible as accepting.
+
+### Languages and interface
 
 **Languages**: English, French, German, Spanish and Italian, chosen from the `lang` attribute of the page. Force one with
 `banner: { lang: "fr" }`, and replace any text with `banner: { texts: { message: "…" } }`.

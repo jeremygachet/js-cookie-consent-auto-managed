@@ -18,6 +18,12 @@ Resources:
 - Tracking images refused outside the page are no longer all sent on acceptance, nor kept without limit.
 - An `iframe` or an `img` whose `data-src` changes loads its new address.
 
+Theming:
+
+- A template of your own is a name and some variables: `template` takes any name.
+- 20 new variables, 41 in all: position, alignment, titles, buttons, focus ring, background image, panel size and entrances. Each one works in every template.
+- `--consent-border-width` now works on the banner of `bar`, and `--consent-button-border-width` on `arcade`.
+
 Server and scanner:
 
 - The middleware spreads deletions over several responses, to stay under the header limit of proxies, and reports 100 unknown names at most.

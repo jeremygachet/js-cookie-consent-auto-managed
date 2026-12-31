@@ -25,16 +25,32 @@ export const css = `
   --duration: var(--consent-duration, var(--t-duration, .4s));
   --easing: var(--consent-easing, var(--t-easing, cubic-bezier(.2, .9, .3, 1)));
   --z: var(--consent-z, 2147483000);
-  --muted: color-mix(in srgb, var(--text) 80%, var(--surface));
+  --muted: var(--consent-muted, var(--t-muted, color-mix(in srgb, var(--text) 80%, var(--surface))));
+  --focus: var(--consent-focus, var(--t-focus, var(--text)));
+  --background-image: var(--consent-background-image, var(--t-background-image, none));
+  --saturate: var(--consent-saturate, var(--t-saturate, 1));
+  --panel-radius: var(--consent-panel-radius, var(--consent-radius, var(--t-panel-radius, var(--radius))));
+  --panel-width: var(--consent-panel-width, var(--t-panel-width, 720px));
+  --title-size: var(--consent-title-size, var(--t-title-size, 1.3em));
+  --title-weight: var(--consent-title-weight, var(--t-title-weight, 700));
+  --align: var(--consent-align, var(--t-align, start));
+  --button-weight: var(--consent-button-weight, var(--t-button-weight, 600));
+  --button-transform: var(--consent-button-transform, var(--t-button-transform, none));
+  --button-border-width: var(--consent-button-border-width, var(--t-button-border-width, 2px));
+  --button-height: max(44px, var(--consent-button-height, var(--t-button-height, 44px)));
+  --button-shadow: var(--consent-button-shadow, var(--t-button-shadow, none));
+  --edge: calc(var(--offset) + env(safe-area-inset-bottom, 0px));
+  --inset: var(--consent-inset, var(--t-inset, auto auto var(--edge) var(--offset)));
+  --outer: var(--consent-margin, var(--t-margin, 0));
   --background: color-mix(in srgb, var(--surface) var(--opacity), transparent);
-  font: var(--consent-font-size, var(--t-font-size, 15px))/1.5 var(--consent-font, var(--t-font, system-ui, sans-serif));
+  font: var(--consent-font-size, var(--t-font-size, 15px))/var(--consent-line-height, var(--t-line-height, 1.5)) var(--consent-font, var(--t-font, system-ui, sans-serif));
   color: var(--text);
 }
 [hidden] { display: none !important; }
 .banner {
-  position: fixed; z-index: var(--z); inset: auto auto calc(var(--offset) + env(safe-area-inset-bottom, 0px)) var(--offset);
+  position: fixed; z-index: var(--z); inset: var(--inset); margin: var(--outer); height: fit-content;
   width: min(var(--width), 100% - 2 * var(--offset)); max-height: min(80vh, 100% - 2 * var(--offset)); overflow: auto; overscroll-behavior: contain; padding: var(--space);
-  background: var(--background); backdrop-filter: blur(var(--blur)) saturate(var(--t-saturate, 1));
+  background: var(--background-image) var(--background); backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
   border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
 p { margin: 0 0 12px; }
@@ -45,22 +61,22 @@ p { margin: 0 0 12px; }
 a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 button {
-  font: inherit; font-weight: 600; min-height: 44px; min-width: 44px; padding: 8px 6px; cursor: pointer;
-  border: 2px solid var(--accent); border-radius: var(--button-radius); background: transparent; color: var(--text);
+  font: inherit; font-weight: var(--button-weight); text-transform: var(--button-transform); min-height: var(--button-height); min-width: 44px; padding: 8px 6px; cursor: pointer;
+  border: var(--button-border-width) solid var(--accent); border-radius: var(--button-radius); background: transparent; color: var(--text);
 }
-.choice { flex: 1 1 110px; background: var(--accent); color: var(--accent-text); }
+.choice { flex: 1 1 110px; background: var(--accent); color: var(--accent-text); box-shadow: var(--button-shadow); }
 .secondary { flex: 1 1 100%; }
 .banner .secondary { border-color: var(--t-secondary-border, transparent); text-decoration: var(--t-secondary-line, underline); text-underline-offset: 4px; margin-block: -4px -10px; }
 .panel .secondary { flex: 1 1 110px; }
-:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .panel:focus-visible { outline: none; }
 .backdrop {
   position: fixed; inset: 0; z-index: var(--z); display: flex; align-items: center; justify-content: center;
   padding: 12px; background: var(--consent-backdrop, var(--t-backdrop, rgb(0 0 0 / .55)));
 }
 .panel {
-  width: 100%; max-width: 720px; max-height: 100%; overflow: auto; overscroll-behavior: contain; padding: var(--space);
-  background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+  width: 100%; max-width: var(--panel-width); max-height: 100%; overflow: auto; overscroll-behavior: contain; padding: var(--space);
+  background: var(--background-image) var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--panel-radius); box-shadow: var(--shadow);
 }
 /*
  * The buttons stay in view while the text scrolls under them. The negative offsets cover the padding of the scroller,
@@ -87,8 +103,9 @@ button {
   .colon { position: static; clip-path: none; }
 }
 @media (max-height: 480px) and (min-width: 480px) { .banner .secondary { flex: 1 1 110px; margin-block: 0; } }
-h2, h3 { font-family: var(--title-font); font-weight: 700; }
-h2 { margin: 0 0 8px; font-size: 1.3em; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; }
+h2, h3 { font-family: var(--title-font); font-weight: var(--title-weight); }
+h2, .words p, .panel > p { text-align: var(--align); }
+h2 { margin: 0 0 8px; font-size: var(--title-size); line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; }
 h3 { margin: 0; font-size: 1.0625em; }
 .head span, section.category p, th { color: var(--muted); }
 section.category { border-top: 1px solid var(--border); padding: 12px 0; }
@@ -117,7 +134,7 @@ th, td { text-align: left; vertical-align: top; padding: 4px 8px 4px 0; }
   td::before { content: attr(data-label); color: var(--muted); }
 }
 .floating {
-  position: fixed; z-index: var(--z); left: var(--offset); bottom: calc(var(--offset) + env(safe-area-inset-bottom, 0px));
+  position: fixed; z-index: var(--z); inset: var(--consent-floating-inset, var(--t-floating-inset, auto auto var(--edge) var(--offset)));
   padding-inline: 16px; background: var(--surface); border-width: var(--border-width); border-color: var(--border); box-shadow: 0 2px 10px rgb(0 0 0 / .18);
 }
 @media (hover: hover) {
@@ -126,8 +143,8 @@ th, td { text-align: left; vertical-align: top; padding: 4px 8px 4px 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .banner, .panel, .floating, .backdrop { animation: var(--duration) var(--easing) backwards; }
-  .banner { animation-name: var(--t-enter, consent-rise); }
-  .panel { animation-name: var(--t-enter-panel, consent-zoom); }
+  .banner { animation-name: var(--consent-enter, var(--t-enter, consent-rise)); }
+  .panel { animation-name: var(--consent-enter-panel, var(--t-enter-panel, consent-zoom)); }
   .backdrop, .floating { animation-name: consent-fade; }
   button, input, input::before { transition: background-color .15s, border-color .15s, transform .2s var(--easing); }
   button:active { transform: scale(.97); }
