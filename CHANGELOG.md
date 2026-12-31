@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## 1.3.0 (unreleased)
+## 1.3.0 (2026-12-31)
 
 - `whenAllowed()` takes the vendor as its third argument, as `allows()` does. Without it, both now wait until every known
   vendor of the category is accepted: code no longer runs for a vendor that joined after the visitor said yes.
