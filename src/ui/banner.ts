@@ -1,3 +1,4 @@
+import { CONSENT_CATEGORIES } from "../core/record.js";
 import type { Consent, ConsentCategory, ConsentState, Entry, Lang } from "../core/types.js";
 import { css } from "./styles.js";
 import { type Template, templateCss } from "./templates.js";
@@ -5,8 +6,11 @@ import { resolveLang, texts as builtIn, type Texts } from "./texts.js";
 
 /** Options of the built-in interface. */
 export interface BannerOptions {
-  /** Look and animation. Default: `"card"`. */
-  template?: Template;
+  /**
+   * Look and animation. Default: `"card"`. A name of your own starts from the look of `card`: give it its variables in
+   * your style sheet, under `[data-consent-host][data-template="your-name"]`.
+   */
+  template?: Template | (string & {});
   /** Default: the language of `<html lang>`, then English. */
   lang?: Lang;
   /** Replaces some of the built-in texts. */
@@ -29,7 +33,7 @@ export interface Banner {
 }
 
 const mounted = new WeakMap<Consent, Banner>();
-const ORDER = ["necessary", "functional", "analytics", "marketing", "unclassified"] as const;
+const ORDER = ["necessary", ...CONSENT_CATEGORIES, "unclassified"] as const;
 
 type Props = Record<string, string>;
 
@@ -42,15 +46,16 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...
 }
 
 /**
- * One row per declared pattern, and a third-party resource only when no cookie
- * or storage row already describes its provider.
+ * One row per declared pattern, and a third-party resource only when no cookie or storage row already describes its
+ * provider. An exempt row does not describe a resource that needs consent.
  */
 function rows(entries: readonly Entry[]): Entry[] {
   const patterns = new Set(entries.filter((e) => e.source === "declared" && e.name === e.pattern).map((e) => `${e.kind}|${e.pattern}`));
-  const described = new Set(entries.filter((e) => e.kind !== "resource").map((e) => `${e.category}|${e.vendor}`));
+  const stored = entries.filter((e) => e.kind !== "resource");
+  const isDescribed = (r: Entry) => stored.some((e) => e.category === r.category && e.vendor === r.vendor && (r.exempt || !e.exempt));
   return entries.filter((e) =>
     e.kind === "resource"
-      ? !described.has(`${e.category}|${e.vendor}`)
+      ? !isDescribed(e)
       : !(e.source === "declared" && e.name !== e.pattern && patterns.has(`${e.kind}|${e.pattern}`)),
   );
 }
@@ -129,7 +134,7 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
 
   let asked = "";
   function renderPurposes(state: ConsentState): void {
-    const categories = (["functional", "analytics", "marketing"] as const).filter((c) => state.entries.some((e) => e.category === c && !e.exempt));
+    const categories = CONSENT_CATEGORIES.filter((c) => state.entries.some((e) => e.category === c && !e.exempt));
     if (categories.join() === asked) return;
     asked = categories.join();
     purposes.replaceChildren(...categories.map((c) => h("li", {}, h("strong", {}, t[c]), h("span", { class: "colon" }, lang === "fr" ? "\u00a0: " : ": "), h("span", {}, t[`${c}Help`]))));
@@ -155,11 +160,10 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
       const entries = all.filter((e) => e.category === category);
       if (!entries.length) continue;
       const head = h("div", { class: "head" }, h("h3", { id: `h-${category}` }, t[category]));
-      if (category === "necessary") head.append(h("span", {}, t.alwaysActive));
-      else if (category !== "unclassified" && entries.some((e) => !e.exempt)) {
+      if (category !== "necessary" && category !== "unclassified" && entries.some((e) => !e.exempt)) {
         const input = h("input", { type: "checkbox", part: "switch", "aria-labelledby": `h-${category}`, "aria-describedby": `d-${category}`, "data-category": category });
         // Off as soon as one vendor of the category has not been accepted, so that a new one is never pre-ticked.
-        const accepted = state.entries.every((e) => e.category !== category || e.exempt || consent.allows(category, e.vendor));
+        const accepted = state.entries.every((e) => e.category !== category || e.exempt || consent.allows(category, e.vendor ?? ""));
         input.checked = pending.get(category) ?? accepted;
         input.addEventListener("change", () => pending.set(category, input.checked));
         head.append(h("label", { class: "switch" }, input));

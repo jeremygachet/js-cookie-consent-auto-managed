@@ -16,7 +16,9 @@ describe("analyze", () => {
     expect(report.unlisted.map((i) => i.name)).toEqual(["_ga", "_ga_X1", "mystery"]);
     expect(report.violations.map((i) => i.name)).toEqual(["_ga", "_ga_X1"]);
     expect(exitCode(report.unlisted, report.violations)).toBe(1);
-    expect(analyze(found, file.registry, { accept: true }).violations).toEqual([]);
+    const accepted = found.map((f) => ({ ...f, accepted: true }));
+    expect(analyze(accepted, file.registry).violations).toEqual([]);
+    expect(analyze([...accepted, found[1]!], file.registry).violations.map((i) => i.name)).toEqual(["_ga"]);
     expect(exitCode([], [])).toBe(0);
   });
 });

@@ -7,9 +7,12 @@ export const CONSENT_CATEGORIES: ConsentCategory[] = ["functional", "analytics",
 export const DEFAULT_KEY = "cookie-consent";
 /** Six months, the time the CNIL recommends to keep a choice, refusals included. */
 export const DEFAULT_MAX_AGE_DAYS = 182;
+/** Every category a declaration or an attribute may name. */
+export const CATEGORIES: readonly string[] = ["necessary", ...CONSENT_CATEGORIES];
+/** One day, in milliseconds. */
+export const DAY = 86400000;
 /** Where records wait when the endpoint of the site cannot be reached. */
 export const outboxKey = (storageKey: string): string => `${storageKey}-outbox`;
-const DAY = 86400000;
 
 /** What the visitor is asked about: a category for one vendor. */
 export const pairOf = (category: Category, vendor?: string): string => `${category}:${vendor ?? ""}`;
@@ -97,20 +100,22 @@ export function createStore(adapter: StorageAdapter): StorageAdapter {
     set(value) {
       memory = value;
       const write = () => {
-        adapter.set(value);
-        return adapter.get() === value;
-      };
-      try {
-        broken = !write();
-      } catch {
-        // Full, probably: the former choice must not outlive this one.
         try {
-          adapter.remove();
-          broken = !write();
+          adapter.set(value);
+          return adapter.get() === value;
         } catch {
-          broken = true;
+          return false;
         }
+      };
+      broken = !write();
+      if (!broken) return;
+      // Full or too long, probably. The former choice must not outlive this one: remove it, then try again.
+      try {
+        adapter.remove();
+      } catch {
+        return;
       }
+      broken = !write();
     },
     remove() {
       memory = null;

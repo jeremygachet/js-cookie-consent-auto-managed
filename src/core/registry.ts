@@ -1,6 +1,6 @@
 import { signatures } from "../signatures.js";
 import { hostMatches, nameMatches } from "./match.js";
-import { DEFAULT_MAX_AGE_DAYS, outboxKey } from "./record.js";
+import { CATEGORIES, DEFAULT_MAX_AGE_DAYS, outboxKey } from "./record.js";
 import type { Category, Declaration, Kind, Lang, LocalizedText, Source, Suggestion } from "./types.js";
 
 /** What is known about a name. */
@@ -30,7 +30,8 @@ function days(count: number): Record<Lang, string> {
   return { en: write("en"), fr: write("fr"), de: write("de"), es: write("es"), it: write("it") };
 }
 
-const CATEGORIES = ["necessary", "functional", "analytics", "marketing"];
+/** Classifications remembered at most. Names come from anywhere, on a server from the visitors: the memory is bounded. */
+const MAX_REMEMBERED = 500;
 
 /** Where a declared entry lives: cookies unless told otherwise. */
 export const kindsOf = (d: Declaration): Kind[] => (d.kind ? ([] as Kind[]).concat(d.kind) : ["cookie"]);
@@ -46,6 +47,7 @@ const signatureRules = signatures.flatMap((s) =>
 export class Registry {
   readonly declarations: Declaration[] = [];
   readonly own: Declaration;
+  private readonly remembered = new Map<string, Classification>();
 
   /**
    * @param storageKey - Name of the record of the module, which is always necessary.
@@ -64,6 +66,7 @@ export class Registry {
 
   /** Adds declarations. Invalid ones are reported on the console and skipped or corrected. */
   add(declarations: Declaration[]): void {
+    this.remembered.clear();
     for (const d of declarations) {
       if (!d || typeof d.name !== "string" || !CATEGORIES.includes(d.category)) {
         console.warn(`[cookie-consent] ignored declaration "${d?.name}": category must be one of ${CATEGORIES.join(", ")}.`);
@@ -90,8 +93,18 @@ export class Registry {
     return name === this.own.name || name === outboxKey(this.own.name);
   }
 
-  /** Classifies a name. The most specific pattern wins. */
+  /** Classifies a name. The most specific pattern wins. The answer is shared between calls: do not change it. */
   classify(name: string, kind: Kind): Classification {
+    const key = `${kind}|${name}`;
+    let known = this.remembered.get(key);
+    if (!known) {
+      if (this.remembered.size >= MAX_REMEMBERED) this.remembered.clear();
+      this.remembered.set(key, (known = this.find(name, kind)));
+    }
+    return known;
+  }
+
+  private find(name: string, kind: Kind): Classification {
     if (this.isOwn(name)) return fromDeclaration(this.own);
     let best: Declaration | undefined;
     for (const d of this.declarations) {

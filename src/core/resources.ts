@@ -1,3 +1,4 @@
+import { CATEGORIES } from "./record.js";
 import type { Classification } from "./registry.js";
 import type { Category } from "./types.js";
 
@@ -11,7 +12,10 @@ export interface ResourceHooks {
 
 type Target = HTMLScriptElement | HTMLIFrameElement | HTMLImageElement;
 const SELECTOR = 'script[type="text/plain"][data-consent], iframe[data-consent][data-src], img[data-consent][data-src]';
-const CATEGORIES = ["necessary", "functional", "analytics", "marketing"];
+/** The types a browser runs. It fetches a script of any other type without telling, or not at all. */
+const EXECUTABLE = /^(module|(text|application)\/(x-)?(java|ecma)script)$/;
+/** Refused images kept while they are outside the page. Older ones are forgotten. */
+const MAX_DETACHED = 100;
 
 const hostOf = (url: string): string | undefined => {
   try {
@@ -22,15 +26,27 @@ const hostOf = (url: string): string | undefined => {
   }
 };
 
+const isDetached = (el: Target): boolean => el instanceof HTMLImageElement && !el.isConnected;
+
 /** Holds third-party scripts, iframes and images until consent, and activates `data-consent` markup. */
 export function createResources(hooks: ResourceHooks) {
-  const held = new Map<Target, { url: string; value: unknown; classification: Classification }>();
+  const held = new Map<Target, { value: unknown; classification: Classification }>();
   const reported = new WeakSet<Element>();
-  const activated = new WeakSet<Element>();
+  /** Scripts already activated, or that failed to be. */
+  const tried = new WeakSet<Element>();
   const nativeSrc = new Map<string, (el: Element, value: unknown) => void>();
   let undo: (() => void)[] = [];
   let running = false;
   let loading = false;
+
+  /** A failure on one element, under Trusted Types for example, must not stop the others. */
+  const attempt = (fn: () => void) => {
+    try {
+      fn();
+    } catch (error) {
+      console.error("[cookie-consent] a resource could not be activated:", error);
+    }
+  };
 
   const setSrc = (el: Target, value: unknown) => {
     const native = nativeSrc.get(el.localName);
@@ -47,8 +63,26 @@ export function createResources(hooks: ResourceHooks) {
     if (!classification) return false;
     hooks.found(host!, classification);
     if (hooks.allowed(classification)) return false;
-    held.set(el, { url, value, classification });
+    held.set(el, { value, classification });
+    forget();
     return true;
+  }
+
+  /** A script that sends a new beacon at each page view must not fill the memory. */
+  function forget(): void {
+    if (held.size <= MAX_DETACHED) return;
+    const detached = Array.from(held.keys()).filter(isDetached);
+    for (const el of detached.slice(0, -MAX_DETACHED)) held.delete(el);
+  }
+
+  /** Loads what was held and is allowed now. */
+  function releaseHeld(): void {
+    for (const [el, { value, classification }] of Array.from(held)) {
+      // An image outside the page is mostly a beacon about what was done before consent. It loads if it is inserted.
+      if (isDetached(el) || !hooks.allowed(classification)) continue;
+      held.delete(el);
+      attempt(() => setSrc(el, value));
+    }
   }
 
   function classificationOf(el: Element): Classification | undefined {
@@ -62,18 +96,20 @@ export function createResources(hooks: ResourceHooks) {
     };
   }
 
-  function activateScript(old: HTMLScriptElement): boolean {
+  function activateScript(old: HTMLScriptElement): void {
     const script = document.createElement("script");
     for (const { name, value } of Array.from(old.attributes)) {
       if (!["type", "data-src", "data-type", "src"].includes(name)) script.setAttribute(name, value);
     }
-    const type = old.getAttribute("data-type");
+    const type = old.getAttribute("data-type")?.trim().toLowerCase();
     if (type) script.type = type;
     script.nonce = old.nonce || old.getAttribute("nonce") || "";
     script.async = false;
     const src = old.getAttribute("data-src");
-    activated.add(script);
-    if (src) {
+    if (src) setSrc(script, src);
+    else script.textContent = old.textContent;
+    const skipped = (type && !EXECUTABLE.test(type)) || (type !== "module" && old.hasAttribute("nomodule"));
+    if (src && !skipped) {
       running = true;
       const next = () => {
         running = false;
@@ -81,12 +117,8 @@ export function createResources(hooks: ResourceHooks) {
       };
       script.addEventListener("load", next);
       script.addEventListener("error", next);
-      setSrc(script, src);
-    } else {
-      script.textContent = old.textContent;
     }
     old.replaceWith(script);
-    return !src;
   }
 
   /** Activates allowed markup; scripts run one at a time, in document order. */
@@ -101,15 +133,18 @@ export function createResources(hooks: ResourceHooks) {
         const host = url ? hostOf(url) : undefined;
         hooks.found((host !== location.hostname && host) || c.vendor || el.localName, c);
       }
-      if (activated.has(el) || !hooks.allowed(c)) continue;
+      if (tried.has(el) || !hooks.allowed(c)) continue;
       if (el instanceof HTMLScriptElement) {
         if (running) continue;
-        activated.add(el);
-        if (!activateScript(el)) continue;
+        tried.add(el);
+        attempt(() => activateScript(el));
       } else {
-        activated.add(el);
-        setSrc(el, el.getAttribute("data-src"));
+        // Without the attribute it is no longer selected, until the site gives it another address.
+        const src = el.getAttribute("data-src");
+        // `found` may have led here already, and activated it.
+        if (src === null) continue;
         el.removeAttribute("data-src");
+        attempt(() => setSrc(el, src));
       }
     }
   }
@@ -160,22 +195,21 @@ export function createResources(hooks: ResourceHooks) {
         undo.push(() => document.removeEventListener("DOMContentLoaded", ready));
       }
       const observer = new MutationObserver((mutations) => {
+        if (held.size) releaseHeld();
         const relevant = mutations.some((m) =>
-          Array.from(m.addedNodes).some((n) => n instanceof Element && (n.matches("[data-consent]") || n.querySelector("[data-consent]"))),
+          m.type === "attributes"
+            ? (m.target as Element).matches(SELECTOR)
+            : Array.from(m.addedNodes).some((n) => n instanceof Element && (n.matches("[data-consent]") || n.querySelector("[data-consent]"))),
         );
         if (relevant) activate();
       });
-      observer.observe(document.documentElement, { childList: true, subtree: true });
+      observer.observe(document.documentElement, { childList: true, subtree: true, attributeFilter: ["data-consent", "data-src"] });
       undo.push(() => observer.disconnect());
       activate();
     },
     /** Call after consent changed. */
     release(): void {
-      for (const [el, { value, classification }] of Array.from(held)) {
-        if (!hooks.allowed(classification)) continue;
-        held.delete(el);
-        setSrc(el, value);
-      }
+      releaseHeld();
       activate();
     },
     stop(): void {

@@ -8,6 +8,7 @@ import {
   type Provider,
   runInInjectionContext,
 } from "@angular/core";
+import { IMAGE_CONFIG } from "@angular/common";
 import { createApplication } from "@angular/platform-browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { injectCookieConsent, provideCookieConsent } from "../src/adapters/angular.js";
@@ -29,7 +30,9 @@ function running(): boolean {
   return blocked;
 }
 async function setup(source?: Parameters<typeof provideCookieConsent>[0], extra: Provider[] = []) {
-  app = await createApplication({ providers: [provideCookieConsent(source), ...extra] });
+  // Otherwise Angular checks the images 200 ms later, when a slow machine may have closed the document already.
+  const images = { provide: IMAGE_CONFIG, useValue: { disableImageSizeWarning: true, disableImageLazyLoadWarning: true } };
+  app = await createApplication({ providers: [images, provideCookieConsent(source), ...extra] });
   return runInInjectionContext(app.injector, injectCookieConsent);
 }
 function destroy(): void {

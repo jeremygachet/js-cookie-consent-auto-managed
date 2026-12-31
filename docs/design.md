@@ -95,6 +95,7 @@ Cookie deletion tries no domain and each parent domain (`.a.b.c`, `.b.c`), and p
 - Declarative, for markup: `<script type="text/plain" data-consent="analytics" data-consent-vendor="Google" data-src="…">`, inline too (recreated, keeps nonce); `<iframe|img data-consent="marketing" data-src>`. Activated once on consent, order kept; a MutationObserver finds later ones.
 - `autoBlock`: patches the `src` setter and `setAttribute("src")` of script, iframe, img. A host in a signature or declaration (`hosts`) whose category is not allowed is held
   and restored on consent. Limit to document: resources written in the initial HTML have already been requested by the time the script runs.
+- An image refused while outside the page is mostly a beacon: it is not sent on acceptance, only if the image is inserted. 100 of them are kept at most.
 
 Withdrawal deletes entries of the refused categories and fires `onChange`. Code already running can't be unloaded: option `reloadOnWithdraw` (default false).
 
@@ -103,6 +104,7 @@ Custom element-free: a host div with an open shadow root and `adoptedStyleSheets
 CSS variables `--consent-*` and `::part()`. Texts in English, French, German, Spanish and Italian, language from `<html lang>`, every text can be overridden by `texts`.
 - First layer: what and why in one sentence, optional privacy link, **Tout refuser** and **Tout accepter** with the same style, size and level, and "Choisir".
 - Panel: one switch per category *that has entries*, off by default; necessary shown as always active; under each, a table of entries (name, vendor, purpose, duration). Unclassified ones listed as "blocked". Refuse all / accept all / save.
+- A name that is not built in gives the look of `card`: a site makes its own template with `--consent-*` variables under `[data-consent-host][data-template="name"]`.
 - A template only sets `--t-*` defaults and a little layout. The site's `--consent-*` variables always win, whatever the template. Refuse and accept share
   one class, so that no template or variable can make one stand out.
 - WCAG 2.1 AA: region with label, panel is `<dialog>`-like with focus trap, Escape closes without choosing, focus returned, real checkboxes, 44px targets, contrast, reduced motion, no page blocking on layer one.

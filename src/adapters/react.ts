@@ -17,19 +17,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { SERVER_STATE } from "../core/server-state.js";
 import type { Category, Consent, ConsentState } from "../core/types.js";
 import { type CookieConsentOptions, createCookieConsent } from "../setup.js";
 
 const ConsentContext = createContext<Consent | null>(null);
 
-/** What the server renders, and therefore what the browser must render while it hydrates. */
-const SERVER_STATE: ConsentState = Object.freeze({
-  status: "undecided",
-  choices: Object.freeze({}),
-  entries: Object.freeze([]),
-  needsPrompt: false,
-  open: false,
-});
 const getServerState = () => SERVER_STATE;
 
 /** Props of {@link ConsentProvider}. */
