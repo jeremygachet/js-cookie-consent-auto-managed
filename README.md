@@ -2,7 +2,7 @@
 
 **Open source cookie consent for any JavaScript site.** It detects the cookies and storage entries your pages
 create, classifies them, blocks and deletes the ones the visitor has not accepted, and shows a customisable
-banner designed around GDPR and CNIL rules. MIT licence, TypeScript, no runtime dependency, about 17 kB gzipped.
+banner designed around GDPR and CNIL rules. MIT licence, TypeScript, no runtime dependency, about 19 kB gzipped.
 
 Works with **React, Next.js, Vue, Nuxt, Svelte, Angular, Solid, Stimulus, Rails, plain HTML** and, as Lightning
 web components, **Salesforce Experience Cloud**.
@@ -517,6 +517,9 @@ npx js-cookie-consent-auto-managed scan https://example.com https://example.com/
 It exits with `1` when something is undeclared or was set before consent, so it can guard your CI. Scan a page in
 `observe` mode to build the list: in `enforce` mode, unknown cookies are already gone.
 
+It exits with `2` when a page answers with an HTTP error. With `--accept`, a page without a visible "Accept all" button is
+checked as if nothing had been accepted.
+
 ## API
 
 ```js
@@ -624,7 +627,7 @@ Yes: no inline style, no `eval`, no HTML injection. The banner lives in a shadow
 
 ### Does it slow the site down?
 
-It adds about 17 kB gzipped, with no network request of its own.
+It adds about 19 kB gzipped, with no network request of its own.
 
 ## En français
 

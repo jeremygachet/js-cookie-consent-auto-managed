@@ -19,17 +19,10 @@ import {
   type SlotsType,
   type VNodeChild,
 } from "vue";
+import { SERVER_STATE } from "../core/server-state.js";
 import type { Category, Consent, ConsentState } from "../core/types.js";
 import { type CookieConsentOptions, createCookieConsent } from "../setup.js";
 
-/** What the server renders, and therefore what the browser must render while it hydrates. */
-const SERVER_STATE: ConsentState = Object.freeze({
-  status: "undecided",
-  choices: Object.freeze({}),
-  entries: Object.freeze([]),
-  needsPrompt: false,
-  open: false,
-});
 
 interface Provided {
   consent: Consent;

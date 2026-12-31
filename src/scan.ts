@@ -8,10 +8,12 @@ export interface Found {
   kind: Kind;
   domain?: string;
   httpOnly?: boolean;
+  /** Seen on a page where consent had been given. Without it, the entry was there before any choice. */
+  accepted?: boolean;
 }
 
 /** A found entry with what the registry knows about it. */
-export interface Item extends Found {
+export interface Item extends Omit<Found, "accepted"> {
   category: string;
   vendor?: string;
   source: "declared" | "signature" | "unknown";
@@ -37,11 +39,12 @@ export interface RegistryFile {
 }
 
 /** Compares what a page left behind with the declarations. */
-export function analyze(found: Found[], declarations: Declaration[], options: { accept?: boolean; storageKey?: string }) {
+export function analyze(found: Found[], declarations: Declaration[], options: { storageKey?: string } = {}) {
   const registry = new Registry(declarations, options.storageKey ?? DEFAULT_KEY);
   const seen = new Set<string>();
+  const early = new Set(found.filter((f) => !f.accepted).map((f) => `${f.kind}|${f.name}`));
   const items: Item[] = [];
-  for (const f of found) {
+  for (const { accepted: _, ...f } of found) {
     const key = `${f.kind}|${f.name}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -63,8 +66,7 @@ export function analyze(found: Found[], declarations: Declaration[], options: { 
   return {
     items,
     unlisted: items.filter((i) => !i.listed),
-    // Unless the scanner accepted, everything it saw was there before any choice.
-    violations: options.accept ? [] : items.filter((i) => i.requiresConsent),
+    violations: items.filter((i) => i.requiresConsent && early.has(`${i.kind}|${i.name}`)),
   };
 }
 

@@ -95,6 +95,7 @@ Cookie deletion tries no domain and each parent domain (`.a.b.c`, `.b.c`), and p
 - Declarative, for markup: `<script type="text/plain" data-consent="analytics" data-consent-vendor="Google" data-src="…">`, inline too (recreated, keeps nonce); `<iframe|img data-consent="marketing" data-src>`. Activated once on consent, order kept; a MutationObserver finds later ones.
 - `autoBlock`: patches the `src` setter and `setAttribute("src")` of script, iframe, img. A host in a signature or declaration (`hosts`) whose category is not allowed is held
   and restored on consent. Limit to document: resources written in the initial HTML have already been requested by the time the script runs.
+- An image refused while outside the page is mostly a beacon: it is not sent on acceptance, only if the image is inserted. 100 of them are kept at most.
 
 Withdrawal deletes entries of the refused categories and fires `onChange`. Code already running can't be unloaded: option `reloadOnWithdraw` (default false).
 

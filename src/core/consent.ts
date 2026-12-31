@@ -1,7 +1,7 @@
 import { cookieNames, deleteCookie } from "./cookies.js";
 import { createDelivery } from "./delivery.js";
 import { installGuard, type Guard } from "./guard.js";
-import { CONSENT_CATEGORIES, DEFAULT_KEY, DEFAULT_MAX_AGE_DAYS, createStore, isAllowed, pairOf, parseRecord, resolveStorage } from "./record.js";
+import { CONSENT_CATEGORIES, DAY, DEFAULT_KEY, DEFAULT_MAX_AGE_DAYS, createStore, isAllowed, pairOf, parseRecord, resolveStorage } from "./record.js";
 import { Registry, fromDeclaration, kindsOf, type Classification } from "./registry.js";
 import { createResources } from "./resources.js";
 import type { Category, Choices, Consent, ConsentCategory, ConsentOptions, ConsentRecord, ConsentState, Entry, Kind } from "./types.js";
@@ -64,7 +64,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   let state: ConsentState;
 
   /** The record, unless it expired since it was read. */
-  const current = () => (record && now() - record.at <= maxAgeDays * 86400000 ? record : null);
+  const current = () => (record && now() - record.at <= maxAgeDays * DAY ? record : null);
   const allowed = (c: Classification) => isAllowed(c, current());
 
   const resources = createResources({
@@ -144,20 +144,23 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     publishing = true;
     // Bounded, so that a callback that keeps changing consent cannot spin for ever.
     let rounds = 0;
-    do {
-      dirty = false;
-      if (update()) {
-        for (const fn of Array.from(subscribers)) safe(fn, state);
-        safe(options.onChange, state);
-      }
-      if (started) {
-        resources.release();
-        for (const w of Array.from(waiting)) {
-          if (api.allows(w.category) && waiting.delete(w)) safe(w.fn, undefined);
+    try {
+      do {
+        dirty = false;
+        if (update()) {
+          for (const fn of Array.from(subscribers)) safe(fn, state);
+          safe(options.onChange, state);
         }
-      }
-    } while (dirty && ++rounds < 5);
-    publishing = false;
+        if (started) {
+          resources.release();
+          for (const w of Array.from(waiting)) {
+            if (api.allows(w.category) && waiting.delete(w)) safe(w.fn, undefined);
+          }
+        }
+      } while (dirty && ++rounds < 5);
+    } finally {
+      publishing = false;
+    }
     update();
   }
 
@@ -179,19 +182,16 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     return c;
   }
 
-  const revokes = (previous: ConsentRecord | null, next: ConsentRecord) =>
-    CONSENT_CATEGORIES.some((c) => previous?.choices[c] && !next.choices[c]);
-
-  function setRecord(next: ConsentRecord | null): boolean {
-    const revoked = !!next && revokes(record, next);
-    record = next;
-    return revoked;
-  }
+  /** Whether a category that was accepted no longer is. */
+  const revokes = (previous: ConsentRecord | null, next: ConsentRecord | null) =>
+    !!next && CONSENT_CATEGORIES.some((c) => previous?.choices[c] && !next.choices[c]);
 
   /** Reads the stored choice again, finds what already exists and removes what is refused. */
   function scan(): void {
     if (!started) return;
-    const revoked = setRecord(parseRecord(store.get(), now(), maxAgeDays, revision));
+    const next = parseRecord(store.get(), now(), maxAgeDays, revision);
+    const revoked = revokes(record, next);
+    record = next;
     // One notification for the whole scan.
     batching = true;
     try {
@@ -226,18 +226,22 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   /**
    * Records a choice.
    *
-   * @param value - The answer for a category, from the previous one and whether the visitor was asked about it here.
+   * @param answer - The answer for a category, from the previous one and whether the visitor was asked about it here.
+   *   `undefined` when there is none: the previous answer stays, for the vendors it was given for.
    * @param extra - Categories to record even if nothing on this page uses them.
    */
-  function choose(value: (category: ConsentCategory, previous: boolean | undefined, asked: boolean) => boolean, extra: Choices = {}): void {
+  function choose(answer: (category: ConsentCategory, previous: boolean | undefined, asked: boolean) => boolean | undefined, extra: Choices = {}): void {
     const pairs = required(entries());
+    const onPage = new Set(pairs.values());
     const previous = current();
     const choices: Choices = {};
     for (const category of CONSENT_CATEGORIES) {
-      const asked = [...pairs.values()].includes(category);
-      if (asked || previous?.choices[category] !== undefined || extra[category] !== undefined) {
-        choices[category] = value(category, previous?.choices[category], asked);
-      }
+      const before = previous?.choices[category];
+      const asked = onPage.has(category);
+      const given = answer(category, before, asked);
+      if (asked || before !== undefined || extra[category] !== undefined) choices[category] = given ?? before ?? false;
+      // An earlier "yes" says nothing about a vendor that joined since.
+      if (given === undefined && before) for (const [pair, c] of pairs) if (c === category) pairs.delete(pair);
     }
     // Pages differ: what was accepted on another one still holds while its category stays accepted.
     const kept = (previous?.covered ?? []).filter((pair) =>
@@ -320,13 +324,20 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       if (category === "necessary") return true;
       if (!isConsentCategory(category)) return false;
       if (vendor === undefined) return current()?.choices[category] === true;
-      const exempt = registry.declarations.some((d) => d.category === category && d.vendor === vendor && fromDeclaration(d).exempt);
+      // The exemption of one entry says nothing about the others of the same vendor.
+      const known = state.entries.filter((e) => e.category === category && (e.vendor ?? "") === vendor);
+      const exempt = known.length > 0 && known.every((e) => e.exempt);
       return isAllowed({ category, vendor, exempt }, current());
     },
     // A category refused earlier and not offered here stays refused: the visitor did not see it.
     acceptAll: () => choose((_, previous, asked) => asked || previous === true),
     refuseAll: () => choose(() => false),
-    save: (choices) => choose((c, previous) => choices[c] ?? previous ?? false, choices),
+    save(choices) {
+      if (CONSENT_CATEGORIES.some((c) => !["boolean", "undefined"].includes(typeof choices[c]))) {
+        return console.error("[cookie-consent] save() was ignored: each answer must be true or false.");
+      }
+      choose((c) => choices[c], choices);
+    },
     withdraw: () => choose(() => false),
     open() {
       opened = true;

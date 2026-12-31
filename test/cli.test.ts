@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { run } from "../src/cli.js";
+import { loadPlaywright, run } from "../src/cli.js";
 
 /** What the fake browser finds. The real one is covered by `e2e/scanner.e2e.ts`. */
 let cookies: { name: string; domain: string; httpOnly: boolean }[];
@@ -14,8 +14,11 @@ let out: string;
 let err: string;
 let file: string;
 
+/** Pages whose address holds "broken" answer with an error. An address that only differs by its hash has no response. */
+const answer = (url: string) => (url.includes("#") ? null : { ok: () => !url.includes("broken"), status: () => 500 });
+
 const page = {
-  goto: async (url: string) => { if (url.includes("down")) throw new Error("net::ERR_CONNECTION_REFUSED"); },
+  goto: async (url: string) => { if (url.includes("down")) throw new Error("net::ERR_CONNECTION_REFUSED"); return answer(url); },
   waitForLoadState: async () => { throw new Error("the page never goes idle"); },
   waitForTimeout: async () => {},
   reload: vi.fn(async () => {}),
@@ -74,6 +77,11 @@ describe("browser", () => {
     expect(err).toContain("npx playwright install chromium\nno executable\n");
     expect(err).not.toContain("long trace");
   });
+  it("does not call a site clean after an error page", async () => {
+    cookies = []; frames = [];
+    expect(await run(["scan", "https://site.test/#a", "https://site.test/broken"], load)).toBe(2);
+    expect(err).toBe("https://site.test/broken answered with HTTP 500.\n");
+  });
   it("closes everything when a page cannot be opened", async () => {
     expect(await run(["scan", "https://down.test"], load)).toBe(2);
     expect(closed).toEqual(["context", "browser"]);
@@ -111,6 +119,7 @@ describe("--accept", () => {
     button.isVisible = async () => false;
     await scan("--accept");
     expect(err).toContain('no "Accept all" button on https://site.test');
+    expect(out).toContain("1 before consent");
   });
 });
 
@@ -124,7 +133,19 @@ describe("--write", () => {
 });
 
 describe("the executable", () => {
+  /** A project folder with its own Playwright. */
+  const project = (playwright: string) => {
+    const folder = join(mkdtempSync(join(tmpdir(), "cookie-consent-")), "node_modules/playwright");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "index.js"), playwright);
+    vi.spyOn(process, "cwd").mockReturnValue(join(folder, "../.."));
+  };
+  it("prefers the Playwright of the project", async () => {
+    project('module.exports = { chromium: "theirs" }');
+    expect(await loadPlaywright()).toEqual({ chromium: "theirs" });
+  });
   it("runs with the arguments of the process", async () => {
+    project('throw new Error("broken")');
     const { argv, exitCode } = process;
     process.argv = ["node", "cli.js", "scan", "https://site.test"];
     vi.doMock("playwright", () => ({ chromium: { launch: async () => { throw new Error("no executable"); } } }));

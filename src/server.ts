@@ -86,6 +86,11 @@ function extract(headers: object): { rest: unknown; cookies: string[] } {
   return { rest: Object.fromEntries(kept), cookies };
 }
 
+/** Characters of deletions in one response. Proxies such as nginx refuse a response whose headers are over 4 kB. */
+const MAX_DELETIONS = 2000;
+/** Unknown names reported on the console. Visitors can send any name, so the list has to end. */
+const MAX_WARNINGS = 100;
+
 /** Host name of a request, without the port. An address in brackets has no parent domain, so its exact form is irrelevant. */
 const hostnameOf = (req: IncomingMessage): string =>
   // HTTP/2 names the host `:authority`.
@@ -100,6 +105,26 @@ export function consentMiddleware(options: MiddlewareOptions) {
   const { registry, storageKey = DEFAULT_KEY, mode, now = Date.now, onBlocked } = options;
   const rules = new Registry(registry, storageKey);
   const warned = new Set<string>();
+  let turn = 0;
+
+  /**
+   * Headers that expire refused cookies, for as many names as one response can carry. Each response starts further in
+   * the list, so that cookies that cannot be deleted from here do not hold back the others.
+   */
+  function deletions(names: string[], hostname: string): string[] {
+    const headers: string[] = [];
+    const start = turn;
+    let size = 0;
+    for (let i = 0; i < names.length; i++) {
+      const own: string[] = [];
+      deleteCookie(names[(start + i) % names.length]!, (cookie) => own.push(cookie), hostname, "/");
+      size += own.join("").length;
+      if (i > 0 && size > MAX_DELETIONS) break;
+      headers.push(...own);
+      if (names.length > 1) turn = (start + i + 1) % names.length;
+    }
+    return headers;
+  }
 
   return function cookieConsent(req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void): void {
     const consent = parseConsent(req.headers.cookie, options);
@@ -118,13 +143,13 @@ export function consentMiddleware(options: MiddlewareOptions) {
       const held = filter(cookieNames(req.headers.cookie ?? "").map((name) => `${name}=`), rules, consent, mode === "observe", now());
       if (headers.length || held.blocked.length || held.unknown.length) {
         const result = filter(headers, rules, consent, mode === "observe", now());
-        for (const name of held.blocked) deleteCookie(name, (cookie) => result.allowed.push(cookie), hostnameOf(req), "/");
+        result.allowed.push(...deletions(held.blocked, hostnameOf(req)));
         result.blocked = [...new Set([...result.blocked, ...held.blocked])];
         result.unknown = [...new Set([...result.unknown, ...held.unknown])];
         if (result.allowed.length) res.setHeader("Set-Cookie", result.allowed);
         else res.removeHeader("Set-Cookie");
         for (const name of result.unknown) {
-          if (warned.has(name)) continue;
+          if (warned.has(name) || warned.size >= MAX_WARNINGS) continue;
           warned.add(name);
           console.warn(`[cookie-consent] unknown cookie "${name}" seen by the server. Declare it in \`registry\`.`);
         }

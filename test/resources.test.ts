@@ -8,6 +8,7 @@ const registry: Declaration[] = [{ name: "t", category: "analytics", vendor: "T"
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  document.body.append(e);
   return e;
 };
 

@@ -3,6 +3,8 @@
  * leave behind with the declarations of the site.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { analyze, exitCode, merge, type Found, type RegistryFile } from "./scan.js";
 
@@ -22,6 +24,17 @@ class Failure extends Error {}
 /** Playwright is an optional peer, so nothing here depends on its types. */
 type LoadPlaywright = () => Promise<{ chromium: any }>;
 
+/** Loads the Playwright of the project first: run by `npx`, this package lives in a cache folder that has none. */
+export const loadPlaywright: LoadPlaywright = async () => {
+  // A variable keeps TypeScript and bundlers from resolving the optional peer.
+  const name = "playwright";
+  try {
+    return createRequire(join(process.cwd(), "package.json"))(name);
+  } catch {
+    return import(name);
+  }
+};
+
 async function loadBrowser(load: LoadPlaywright) {
   let playwright: { chromium: any };
   try {
@@ -36,6 +49,11 @@ async function loadBrowser(load: LoadPlaywright) {
   }
 }
 
+/** An error page sets no cookies: it must not pass for a clean one. */
+const check = (response: any, url: string) => {
+  if (response && !response.ok()) throw new Failure(`${url} answered with HTTP ${response.status()}.`);
+};
+
 const settle = async (page: any) => {
   await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);
@@ -46,25 +64,27 @@ async function visit(browser: any, url: string, accept: boolean): Promise<Found[
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
-    await page.goto(url, { waitUntil: "load" });
+    check(await page.goto(url, { waitUntil: "load" }), url);
     await settle(page);
+    let accepted = false;
     if (accept) {
       const button = page.locator('[data-consent-host] [part~="banner"] [part~="accept"]');
       if (await button.isVisible()) {
         await button.click();
         await settle(page);
-        await page.reload({ waitUntil: "load" });
+        check(await page.reload({ waitUntil: "load" }), url);
         await settle(page);
+        accepted = true;
       } else process.stderr.write(`cookie-consent: no "Accept all" button on ${url}\n`);
     }
-    const found: Found[] = (await context.cookies()).map((c: any) => ({ name: c.name, kind: "cookie", domain: c.domain, httpOnly: c.httpOnly }));
+    const found: Found[] = (await context.cookies()).map((c: any) => ({ name: c.name, kind: "cookie", domain: c.domain, httpOnly: c.httpOnly, accepted }));
     for (const frame of page.frames()) {
       const storage: { local: string[]; session: string[]; host: string } | null = await frame
         .evaluate("({ local: Object.keys(localStorage), session: Object.keys(sessionStorage), host: location.hostname })")
         .catch(() => null);
       if (!storage) continue;
       for (const kind of ["local", "session"] as const) {
-        for (const name of storage[kind]) found.push({ name, kind, domain: storage.host });
+        for (const name of storage[kind]) found.push({ name, kind, domain: storage.host, accepted });
       }
     }
     return found;
@@ -107,7 +127,7 @@ async function main(argv: string[], load: LoadPlaywright): Promise<number> {
     await browser.close();
   }
 
-  const options = { accept: values.accept, storageKey: values.key };
+  const options = { storageKey: values.key };
   const report = analyze(found, file.registry, options);
   let unlisted = report.unlisted;
   if (values.write) {
