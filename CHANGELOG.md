@@ -2,10 +2,17 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## 1.3.0 (unreleased)
+## 1.3.0 (2026-12-31)
 
 - `whenAllowed()` takes the vendor as its third argument, as `allows()` does. Without it, both now wait until every known
   vendor of the category is accepted: code no longer runs for a vendor that joined after the visitor said yes.
+- The banner goes before the page while it has something to ask: the first press of Tab reaches it. `banner.place: "end"`
+  gives the former position back.
+- Records say what the visitor was shown: `notice` holds the language and the SHA-256 of the text. `notices(options)`
+  lists the texts of a version of your site, and `setNotice()` serves interfaces of your own. Choices already recorded
+  stay valid.
+- The advertising cookies `__gads`, `__gpi`, `__gpi_optout`, `__eoi` and `GED_PLAYLIST_ACTIVITY` of Google are recognised.
+- Tested in Firefox and WebKit too.
 - Undeclared `localStorage` and `sessionStorage` entries that were already there, such as a saved game, are no longer
   deleted. New writes to them are still refused, and known trackers are still deleted.
 

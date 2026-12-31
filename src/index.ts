@@ -10,5 +10,6 @@ export type * from "./core/types.js";
 export { type CookieConsentOptions, createCookieConsent } from "./setup.js";
 export { signatures } from "./signatures.js";
 export { type Banner, type BannerOptions, mountBanner } from "./ui/banner.js";
+export { type Notice, notices } from "./ui/notice.js";
 export { type Template, TEMPLATES } from "./ui/templates.js";
 export { type Texts, texts } from "./ui/texts.js";

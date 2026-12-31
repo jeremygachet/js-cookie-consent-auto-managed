@@ -1,0 +1,25 @@
+name: Publish
+
+# Publishes each GitHub release on npm, without any stored token:
+# https://docs.npmjs.com/trusted-publishers
+# Off until the repository variable NPM_PUBLISH is "true".
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # proves to npm that this workflow runs here
+
+jobs:
+  npm:
+    if: vars.NPM_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm publish # runs the type check, the tests and the smoke test first

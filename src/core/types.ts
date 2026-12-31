@@ -101,6 +101,8 @@ export interface ConsentRecord {
   revision?: number;
   /** Random identifier of this decision, for the proof of consent. It identifies a choice, not a person. */
   id?: string;
+  /** What the visitor was shown: its language, and the SHA-256 of its text. Present when `id` is. See `notices()`. */
+  notice?: { lang: string; hash: string };
 }
 
 /** A storage of your own for the record. It must be synchronous. */
@@ -200,6 +202,11 @@ export interface Consent {
    * Name the vendor to load its script: without it, `fn` waits for every vendor of the category.
    */
   whenAllowed(category: Category, fn: () => void, vendor?: string): () => void;
+  /**
+   * Tells what the visitor reads, so that each record can prove it. The built-in banner does it for you: call this only
+   * for an interface of your own. Without an argument, records stop naming a text.
+   */
+  setNotice(source?: () => { lang: string; text: string }): void;
   /** Adds declarations while the page is running. The visitor is asked again if they need consent. */
   declare(declarations: Declaration[]): void;
 }

@@ -28,6 +28,25 @@ jobs:
       - run: npm run test:e2e
       - run: npm pack --dry-run
 
+  browsers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit] # Chromium runs in the job above
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # The scanner always uses Chromium.
+      - run: npm run test:e2e -- browser theming
+        env:
+          BROWSER: ${{ matrix.browser }}
+
   salesforce:
     runs-on: ubuntu-latest
     defaults:

@@ -4,6 +4,7 @@ import { installGuard, type Guard } from "./guard.js";
 import { CONSENT_CATEGORIES, DAY, DEFAULT_KEY, DEFAULT_MAX_AGE_DAYS, createStore, isAllowed, pairOf, parseRecord, resolveStorage } from "./record.js";
 import { Registry, fromDeclaration, kindsOf, type Classification } from "./registry.js";
 import { createResources } from "./resources.js";
+import { sha256 } from "./sha256.js";
 import type { Category, Choices, Consent, ConsentCategory, ConsentOptions, ConsentRecord, ConsentState, Entry, Kind } from "./types.js";
 
 const isConsentCategory = (c: Category): c is ConsentCategory => (CONSENT_CATEGORIES as Category[]).includes(c);
@@ -66,6 +67,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   let dirty = false;
   let serialized = "";
   let state: ConsentState;
+  let notice: (() => { lang: string; text: string }) | undefined;
 
   /** The record, unless it expired since it was read. */
   const current = () => (record && now() - record.at <= maxAgeDays * DAY ? record : null);
@@ -205,6 +207,18 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     }
   }
 
+  /** What the record says of the text shown. A text that cannot be read must not lose the choice. */
+  function shown(): Pick<ConsentRecord, "notice"> {
+    try {
+      if (!notice) return {};
+      const { lang, text } = notice();
+      return { notice: { lang, hash: sha256(text) } };
+    } catch (error) {
+      console.error("[cookie-consent] the text shown could not be recorded:", error);
+      return {};
+    }
+  }
+
   /** Reads the stored choice again, finds what already exists and removes what is refused. */
   function scan(): void {
     if (!started) return;
@@ -281,8 +295,8 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       choices,
       covered,
       ...(revision !== 1 && { revision }),
-      // Nobody needs an identifier when the choice never leaves the device.
-      ...((options.onConsent || options.endpoint) && { id: randomId() }),
+      // Nobody needs a proof when the choice never leaves the device.
+      ...((options.onConsent || options.endpoint) && { id: randomId(), ...shown() }),
     };
     const revoked = revokes(previous, next);
     store.set(JSON.stringify(next));
@@ -386,6 +400,9 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       const item = { category, vendor, fn };
       waiting.add(item);
       return () => void waiting.delete(item);
+    },
+    setNotice(source) {
+      notice = source;
     },
     declare(declarations) {
       registry.add(declarations);

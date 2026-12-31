@@ -1,5 +1,6 @@
 import { CONSENT_CATEGORIES } from "../core/record.js";
 import type { Consent, ConsentCategory, ConsentState, Entry, Lang } from "../core/types.js";
+import { localize, noticeText } from "./notice.js";
 import { css } from "./styles.js";
 import { type Template, templateCss } from "./templates.js";
 import { resolveLang, texts as builtIn, type Texts } from "./texts.js";
@@ -22,6 +23,11 @@ export interface BannerOptions {
    * accepting. Turn it off if each page has an element with `data-consent-open`.
    */
   floatingButton?: boolean;
+  /**
+   * Where the banner goes in the page. Default: `"start"`, so that the first press of Tab reaches it. The look does not
+   * change. `"end"` puts it after everything else.
+   */
+  place?: "start" | "end";
   /** CSS added after the template, for what the variables do not cover. */
   css?: string;
 }
@@ -71,9 +77,8 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
   if (existing) return existing;
 
   const lang = resolveLang(options.lang);
-  const { template = "card", floatingButton = true } = options;
+  const { template = "card", floatingButton = true, place = "start" } = options;
   const t: Texts = { ...builtIn[lang], ...options.texts };
-  const local = (value: Entry["purpose"]) => (typeof value === "string" ? value : (value?.[lang] ?? value?.en ?? ""));
 
   const host = h("div", { "data-consent-host": "", "data-template": template, lang });
   const shadow = host.attachShadow({ mode: "open" });
@@ -144,8 +149,8 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
   const cells = (e: Entry): [label: string, value: string][] => [
     [t.name, e.name],
     [t.vendor, e.vendor ?? (e.source === "declared" ? t.thisSite : "")],
-    [t.purpose, local(e.purpose)],
-    [t.duration, local(e.duration)],
+    [t.purpose, localize(e.purpose, lang)],
+    [t.duration, localize(e.duration, lang)],
   ];
 
   let rendered = "";
@@ -192,6 +197,7 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
       pending.clear();
       rendered = "";
     }
+    if (state.needsPrompt && banner.hidden && document.activeElement !== host) put(true);
     banner.hidden = !state.needsPrompt || state.open;
     floating.hidden = !floatingButton || state.needsPrompt || state.open;
     backdrop.hidden = !state.open;
@@ -232,8 +238,14 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
     consent.open();
   }
 
+  /** Before the page while there is a question, for the keyboard. After it for the permanent button alone. */
+  function put(asking: boolean): void {
+    const first = asking && place === "start";
+    if (first && document.body?.firstChild !== host) document.body?.prepend(host);
+    else if (!host.isConnected) document.body?.append(host);
+  }
   const attach = () => {
-    if (!host.isConnected && document.body) document.body.append(host);
+    if (!host.isConnected) put(consent.state.needsPrompt);
   };
   attach();
   // Turbo and friends replace <body>: put the host back.
@@ -242,11 +254,13 @@ export function mountBanner(consent: Consent, options: BannerOptions = {}): Bann
   document.addEventListener("DOMContentLoaded", attach);
   document.addEventListener("keydown", onKeydown, true);
   document.addEventListener("click", onClick);
+  consent.setNotice(() => ({ lang, text: noticeText(lang, t, options.privacyUrl, consent.state.entries) }));
   const unsubscribe = consent.subscribe(render);
 
   const handle: Banner = {
     destroy() {
       unsubscribe();
+      consent.setNotice();
       observer.disconnect();
       document.removeEventListener("DOMContentLoaded", attach);
       document.removeEventListener("keydown", onKeydown, true);

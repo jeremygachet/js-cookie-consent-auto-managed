@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
+import { chromium, firefox, webkit, type BrowserType } from "playwright";
 import { consentMiddleware } from "../dist/server.js";
+
+const engines: Record<string, BrowserType> = { chromium, firefox, webkit };
+/** The browser under test: `BROWSER=firefox npm run test:e2e`. Chromium by default. */
+export const engine = engines[process.env.BROWSER || "chromium"]!;
 
 const root = join(import.meta.dirname, "..");
 const types: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8" };
@@ -20,10 +25,11 @@ window.natives = {
   cookie: Object.getOwnPropertyDescriptor(Document.prototype, "cookie").set,
   setItem: Storage.prototype.setItem,
   setAttribute: Element.prototype.setAttribute,
-  cookieStoreSet: cookieStore.set,
+  cookieStoreSet: window.cookieStore?.set,
 };
+window.registry = ${registry};
 window.consent = CookieConsent.createCookieConsent({
-  registry: ${registry},
+  registry,
   endpoint: "/consents",
   banner: { privacyUrl: "/privacy", template: new URLSearchParams(location.search).get("template") ?? "card" },
 }).start();
