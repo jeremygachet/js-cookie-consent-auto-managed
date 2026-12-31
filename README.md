@@ -569,12 +569,13 @@ The choice is kept in `localStorage`, under `cookie-consent`:
   "at": 1798566400000,
   "choices": { "analytics": true, "marketing": false },
   "covered": ["analytics:Google Analytics", "marketing:YouTube"],
-  "id": "3f0c9c1e-6c0b-4a53-9a55-0a4f5a0b1a5e"
+  "id": "3f0c9c1e-6c0b-4a53-9a55-0a4f5a0b1a5e",
+  "notice": { "lang": "en", "hash": "9b1f…" }
 }
 ```
 
-`covered` lists what the visitor was asked about. `id` identifies the decision, not the person, and only exists when you
-use `endpoint` or `onConsent`.
+`covered` lists what the visitor was asked about. `id` identifies the decision, not the person. `notice` names the
+language and the text that were shown. Both only exist when you use `endpoint` or `onConsent`.
 
 To keep the proof of consent on your side, give an endpoint. Each choice is sent there as JSON:
 
@@ -595,6 +596,19 @@ createCookieConsent({
 If your server is unreachable, busy (408, 429) or broken (5xx), the record waits in the browser and is sent again with
 the next page or choice. Other errors are reported on the console and not retried. A failure never blocks the visitor.
 The same record may arrive twice: use `id` as a unique key.
+
+**Keep the text too.** A record holds the SHA-256 of the text, not the text. List the texts each time you publish your
+site, and store them by `hash`: a record then leads to the exact words the visitor could read.
+
+```js
+import { notices } from "js-cookie-consent-auto-managed";
+
+for (const { lang, hash, text } of notices(options)) save(hash, lang, text); // same options as createCookieConsent
+```
+
+The text holds the words of the interface and the entries of your `registry`. The vendors found by the module itself are
+in `covered`. If you call `declare()` later, add the same declarations to the `registry` you give to `notices()`. With an
+interface of your own, call `consent.setNotice(() => ({ lang, text }))`.
 
 Need the choice in server requests? Set `storage: "cookie"`. Need something else? Pass an object with synchronous `get`,
 `set` and `remove`.
@@ -688,6 +702,7 @@ consent.save({ analytics: true });
 consent.open();                        // the preferences panel
 consent.close();
 consent.declare([{ name: "map", category: "functional" }]);
+consent.setNotice(() => ({ lang: "en", text })); // only for an interface of your own
 ```
 
 **Name the vendor when you load its script.** A visitor who accepted advertising from A has not accepted B, which you
@@ -702,7 +717,7 @@ consent.whenAllowed("marketing", loadAll);    // waits until no vendor of the ca
 | --- | --- | --- |
 | `registry` | `[]` | your declarations |
 | `mode` | `"enforce"` | `"observe"` reports without blocking |
-| `banner` | `{}` | `template`, `lang`, `texts`, `privacyUrl`, `floatingButton`, `css`, or `false` |
+| `banner` | `{}` | `template`, `lang`, `texts`, `privacyUrl`, `floatingButton`, `place`, `css`, or `false` |
 | `storage` | `"local"` | `"local"`, `"cookie"` or your own |
 | `storageKey` | `"cookie-consent"` | name of the stored choice |
 | `endpoint` | none | where to send choices |
@@ -747,7 +762,8 @@ and [questions and answers](https://cnil.fr/fr/cookies-et-autres-traceurs/regles
 - Not covered: IndexedDB, Cache API, fingerprinting, cookies set inside iframes, IAB TCF, native apps.
 - The choice is kept per origin: each subdomain asks.
 - `data-consent` markup becomes a script once accepted, so keep escaping user content as you must anyway.
-- Automated tests run in Chromium. Firefox, Safari and screen readers have not been tested yet.
+- Automated tests run in Chromium, Firefox and WebKit, the engine of Safari. Safari itself, on a Mac or an iPhone, and
+  screen readers have not been tested yet.
 
 ## FAQ
 

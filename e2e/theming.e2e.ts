@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import axe from "axe-core";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { css } from "../src/ui/styles.js";
 import { TEMPLATES, templateCss } from "../src/ui/templates.js";
-import { startFixture, type Fixture } from "./fixtures.js";
+import { engine, startFixture, type Fixture } from "./fixtures.js";
 
 /** A value for each public variable that no template uses. */
 const VALUES: Record<string, string> = {
@@ -23,7 +23,7 @@ let browser: Browser;
 let page: Page;
 beforeAll(async () => {
   fixture = await startFixture();
-  browser = await chromium.launch();
+  browser = await engine.launch();
   page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
 });
 afterAll(async () => { await browser.close(); fixture.server.close(); });

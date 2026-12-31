@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import type { Browser, BrowserContext, Page } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { startFixture, type Fixture } from "./fixtures.js";
+import { engine, startFixture, type Fixture } from "./fixtures.js";
 
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -14,7 +14,7 @@ let errors: string[];
 
 beforeAll(async () => {
   fixture = await startFixture();
-  browser = await chromium.launch();
+  browser = await engine.launch();
 });
 afterAll(async () => {
   await browser.close();
@@ -71,7 +71,7 @@ describe("cookies", () => {
     await open();
     await page.evaluate(async () => {
       document.cookie = "brand_new=1; path=/";
-      await cookieStore.set("brand_new_async", "1");
+      await window.cookieStore?.set("brand_new_async", "1");
     });
     expect(await jar()).not.toContain("brand_new");
     expect(await jar()).not.toContain("brand_new_async");
@@ -123,7 +123,7 @@ describe("cookies", () => {
         Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!.set === w.natives.cookie,
         Storage.prototype.setItem === w.natives.setItem,
         Element.prototype.setAttribute === w.natives.setAttribute,
-        cookieStore.set === w.natives.cookieStoreSet,
+        window.cookieStore?.set === w.natives.cookieStoreSet,
       ];
     });
     expect(restored).toEqual([true, true, true, true]);
@@ -190,6 +190,36 @@ describe("accessibility", () => {
     expect(await dialog().isVisible()).toBe(false);
     expect(await page.evaluate(() => document.querySelector("[data-consent-host]")!.shadowRoot!.activeElement?.textContent)).toBe("Choose");
     expect(await page.evaluate(() => (window as any).consent.state.status)).toBe("undecided");
+  });
+
+  it("reaches the banner first, answers, and goes on with the page", async () => {
+    await open();
+    const focused = () =>
+      page.evaluate(() => {
+        const el = document.activeElement!;
+        return (el.shadowRoot?.activeElement ?? el).textContent;
+      });
+    // Some browsers skip links with Tab: the first stop is the policy or the first button.
+    await page.keyboard.press("Tab");
+    if ((await focused()) === "Privacy policy") await page.keyboard.press("Tab");
+    expect(await focused()).toBe("Reject all");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => banner().isVisible()).toBe(false);
+    const next: (string | null)[] = [];
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Tab");
+      next.push(await focused());
+    }
+    expect(next).toEqual(["Cookies", "Preferences"]);
+  });
+
+  it("names in the record the text that was on the screen", async () => {
+    await open("/?lang=fr");
+    await button("Tout refuser").click();
+    await expect.poll(() => fixture.records.length).toBe(1);
+    const all = await page.evaluate(() =>
+      (window as any).CookieConsent.notices({ registry: (window as any).registry, banner: { privacyUrl: "/privacy" } }));
+    expect(JSON.parse(fixture.records[0]!).notice).toEqual({ lang: "fr", hash: all.find((n: any) => n.lang === "fr").hash });
   });
 
   it("fits a phone screen", async () => {

@@ -65,7 +65,7 @@ consent.declare(declarations)      // add at run time; may re-prompt
 ```
 
 ### Consent record
-`{v:1, at, choices:{[category]:boolean}, covered:["analytics:Google",…], id?}`. `covered` lists the `category:vendor` pairs shown at the time of
+`{v:1, at, choices:{[category]:boolean}, covered:["analytics:Google",…], id?, notice?}`. `covered` lists the `category:vendor` pairs shown at the time of
 the choice. `id` (random UUID) only when `onConsent` or `endpoint` is given, so a site can keep proof. Expired after `maxAgeDays`; the clock is not extended by visits.
 Invalid or tampered JSON is treated as no choice. Storage that throws falls back to memory.
 
@@ -75,6 +75,9 @@ Invalid or tampered JSON is treated as no choice. Storage that throws falls back
 - A pair not covered: if that category was accepted, or never asked, `needsPrompt` becomes true again (new purpose or vendor). If the category was refused,
   the refusal stands and the visitor is not asked again until expiry.
 - Another tab changing the choice (`storage` event) is applied here.
+
+`notice` is `{lang, hash}`, with the SHA-256 of the words of the interface and of the declared entries. Entries found in one browser are left out, so that a site
+version has one text per language, which `notices(options)` lists. The hash is computed here because `crypto.subtle` is asynchronous and needs HTTPS.
 
 ### Endpoint
 Each record is queued in local storage (`<storageKey>-outbox`, 20 at most), then sent as JSON with `keepalive`. Network errors, 408, 429 and 5xx keep it for

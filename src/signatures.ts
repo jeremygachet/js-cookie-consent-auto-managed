@@ -32,7 +32,7 @@ const both: Kind[] = ["cookie", "local"];
  */
 export const signatures: Signature[] = [
   sig("Google Analytics", "analytics", ["_ga", "_ga_*", "_gid", "_gat", "_gat_*", "__utm*"], ["google-analytics.com", "analytics.google.com", "googletagmanager.com"], AUDIENCE),
-  sig("Google Ads", "marketing", ["_gcl_*", "_gac_*", "IDE", "test_cookie"], ["doubleclick.net", "googleadservices.com", "googlesyndication.com"], ADS),
+  sig("Google Ads", "marketing", ["_gcl_*", "_gac_*", "IDE", "test_cookie", "__gads", "__gpi", "__gpi_optout", "__eoi", "GED_PLAYLIST_ACTIVITY"], ["doubleclick.net", "googleadservices.com", "googlesyndication.com"], ADS),
   sig("Meta", "marketing", ["_fbp", "_fbc", "fr"], ["connect.facebook.net"], ADS),
   sig("Matomo", "analytics", ["_pk_*", "mtm_*", "_paq"], ["matomo.cloud"], AUDIENCE),
   sig("Hotjar", "analytics", ["_hj*"], ["hotjar.com", "hotjar.io"], AUDIENCE, ["cookie", "local", "session"]),
