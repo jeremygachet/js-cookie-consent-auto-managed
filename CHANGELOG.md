@@ -2,7 +2,9 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.2.0 (2026-12-31)
+
+`V1.1` was the same code as `v1.0`.
 
 Consent:
 

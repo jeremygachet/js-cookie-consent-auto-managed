@@ -45,7 +45,7 @@ web components, **Salesforce Experience Cloud**.
 The package is not on the npm registry yet. Install it from GitHub; npm builds it for you:
 
 ```sh
-npm install github:jeremygachet/js-cookie-consent-auto-managed#v1.0
+npm install github:jeremygachet/js-cookie-consent-auto-managed#v1.2
 ```
 
 **Without a bundler**, copy one of these files to your site from `node_modules/js-cookie-consent-auto-managed/dist/`:
