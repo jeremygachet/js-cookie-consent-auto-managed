@@ -8,6 +8,8 @@ import type { Category, Choices, Consent, ConsentCategory, ConsentOptions, Conse
 
 const isConsentCategory = (c: Category): c is ConsentCategory => (CONSENT_CATEGORIES as Category[]).includes(c);
 
+const STORAGES = ["local", "session"] as const;
+
 /** A site callback must never break the page. */
 function safe<T>(fn: ((arg: T) => void) | undefined, arg: T): void {
   try {
@@ -50,7 +52,9 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   const observed = new Map<string, { name: string; kind: Kind }>();
   const found = new Map<string, { name: string; classification: Classification }>();
   const subscribers = new Set<(state: ConsentState) => void>();
-  const waiting = new Set<{ category: Category; fn: () => void }>();
+  const waiting = new Set<{ category: Category; vendor?: string; fn: () => void }>();
+  /** `kind|name` of the storage entries this page did not write. */
+  const kept = new Set<string>();
 
   let record: ConsentRecord | null = null;
   let opened = false;
@@ -154,7 +158,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
         if (started) {
           resources.release();
           for (const w of Array.from(waiting)) {
-            if (api.allows(w.category) && waiting.delete(w)) safe(w.fn, undefined);
+            if (api.allows(w.category, w.vendor) && waiting.delete(w)) safe(w.fn, undefined);
           }
         }
       } while (dirty && ++rounds < 5);
@@ -173,7 +177,8 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     observed.set(key, { name, kind });
     if (c.source === "unknown") {
       console.warn(
-        `[cookie-consent] unknown ${kind} entry "${name}" ${enforce ? "was refused" : "found"}. ` +
+        `[cookie-consent] unknown ${kind} entry "${name}" ` +
+          `${!enforce ? "found" : kept.has(key) ? "was kept, but new writes are refused" : "was refused"}. ` +
           `Declare it in \`registry\`: { name: "${name}", kind: "${kind}", category: "..." }.`,
       );
     }
@@ -185,6 +190,20 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   /** Whether a category that was accepted no longer is. */
   const revokes = (previous: ConsentRecord | null, next: ConsentRecord | null) =>
     !!next && CONSENT_CATEGORIES.some((c) => previous?.choices[c] && !next.choices[c]);
+
+  /**
+   * Notes the storage entries that are there before this page can have written them, such as a saved game.
+   * Deleting one nobody identified would lose data for good, so those are only protected from new writes.
+   */
+  function keepExisting(): void {
+    for (const kind of STORAGES) {
+      try {
+        for (const name of Object.keys(window[`${kind}Storage`])) kept.add(`${kind}|${name}`);
+      } catch {
+        /* storage forbidden */
+      }
+    }
+  }
 
   /** Reads the stored choice again, finds what already exists and removes what is refused. */
   function scan(): void {
@@ -202,12 +221,13 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     } catch {
       /* cookies forbidden, as in a sandboxed frame */
     }
-    for (const kind of ["local", "session"] as const) {
+    for (const kind of STORAGES) {
       try {
         const area = window[`${kind}Storage`];
         for (const name of Object.keys(area)) {
           const c = see(name, kind);
-          if (enforce && !allowed(c)) area.removeItem(name);
+          const spared = c.source === "unknown" && kept.has(`${kind}|${name}`);
+          if (enforce && !allowed(c) && !spared) area.removeItem(name);
         }
       } catch {
         /* storage forbidden */
@@ -278,6 +298,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     start() {
       if (started || typeof window === "undefined") return api;
       started = true;
+      keepExisting();
       record = parseRecord(store.get(), now(), maxAgeDays, revision);
       guard = installGuard((name, kind) => {
         if (!name) return !enforce;
@@ -290,10 +311,16 @@ export function createConsent(options: ConsentOptions = {}): Consent {
         undo.push(() => target.removeEventListener(type, fn));
       };
       listen(window, "storage", (event) => {
-        const key = (event as StorageEvent).key;
+        const { key, newValue } = event as StorageEvent;
+        // Only other pages cause this event: what they save is not ours to delete.
+        if (key !== null && newValue !== null) STORAGES.forEach((kind) => kept.add(`${kind}|${key}`));
         if (key === null || key === storageKey) scan();
       });
-      listen(document, "visibilitychange", scan);
+      listen(document, "visibilitychange", () => {
+        // Back on this page: another one may have saved something meanwhile. What this one wrote was scanned on leaving.
+        if (document.visibilityState === "visible") keepExisting();
+        scan();
+      });
       const cookieStore = (window as unknown as { cookieStore?: EventTarget }).cookieStore;
       if (cookieStore?.addEventListener) listen(cookieStore, "change", scan);
       else {
@@ -323,7 +350,11 @@ export function createConsent(options: ConsentOptions = {}): Consent {
     allows(category, vendor) {
       if (category === "necessary") return true;
       if (!isConsentCategory(category)) return false;
-      if (vendor === undefined) return current()?.choices[category] === true;
+      if (vendor === undefined) {
+        // An earlier "yes" says nothing about a vendor that joined since.
+        const pending = state.entries.some((e) => e.category === category && !isAllowed(e, current()));
+        return current()?.choices[category] === true && !pending;
+      }
       // The exemption of one entry says nothing about the others of the same vendor.
       const known = state.entries.filter((e) => e.category === category && (e.vendor ?? "") === vendor);
       const exempt = known.length > 0 && known.every((e) => e.exempt);
@@ -347,12 +378,12 @@ export function createConsent(options: ConsentOptions = {}): Consent {
       opened = false;
       publish();
     },
-    whenAllowed(category, fn) {
-      if (api.allows(category)) {
+    whenAllowed(category, fn, vendor) {
+      if (api.allows(category, vendor)) {
         safe(fn, undefined);
         return () => {};
       }
-      const item = { category, fn };
+      const item = { category, vendor, fn };
       waiting.add(item);
       return () => void waiting.delete(item);
     },

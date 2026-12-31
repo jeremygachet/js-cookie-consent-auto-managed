@@ -181,7 +181,7 @@ export interface Consent {
   readonly state: ConsentState;
   /** Calls `fn` now and on every change. Returns the function that unsubscribes. */
   subscribe(fn: (state: ConsentState) => void): () => void;
-  /** Whether a category is accepted or, with a vendor, whether that vendor is. */
+  /** Whether a vendor is accepted or, without one, whether the category is, with every vendor known in it. */
   allows(category: Category, vendor?: string): boolean;
   /** Accepts every category on offer. Unknown entries stay refused. */
   acceptAll(): void;
@@ -195,8 +195,11 @@ export interface Consent {
   open(): void;
   /** Closes the preferences panel without recording a choice. */
   close(): void;
-  /** Runs `fn` once, now or as soon as the category is accepted. Returns the function that cancels it. */
-  whenAllowed(category: Category, fn: () => void): () => void;
+  /**
+   * Runs `fn` once, now or as soon as `allows(category, vendor)` is true. Returns the function that cancels it.
+   * Name the vendor to load its script: without it, `fn` waits for every vendor of the category.
+   */
+  whenAllowed(category: Category, fn: () => void, vendor?: string): () => void;
   /** Adds declarations while the page is running. The visitor is asked again if they need consent. */
   declare(declarations: Declaration[]): void;
 }

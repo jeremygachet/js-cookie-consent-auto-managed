@@ -1,6 +1,6 @@
 {
   "name": "js-cookie-consent-auto-managed",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Open source cookie consent manager for any JavaScript site: detects, classifies, blocks and deletes cookies automatically, following GDPR and CNIL rules. React, Vue, Next.js, Nuxt, Svelte, Angular, Solid, Salesforce LWC.",
   "keywords": [
     "cookie-consent",

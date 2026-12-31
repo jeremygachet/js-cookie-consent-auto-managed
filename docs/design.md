@@ -60,7 +60,7 @@ consent.subscribe(fn); consent.allows(category, vendor?)
 consent.acceptAll(); consent.refuseAll(); consent.save({analytics:true})
 consent.withdraw()     // = refuseAll + cleaning
 consent.open(); consent.close()  // preferences panel
-consent.whenAllowed(category, fn)  // now or later, once; returns cancel
+consent.whenAllowed(category, fn, vendor?)  // now or later, once; returns cancel
 consent.declare(declarations)      // add at run time; may re-prompt
 ```
 
@@ -71,6 +71,7 @@ Invalid or tampered JSON is treated as no choice. Storage that throws falls back
 
 - No choice = refusal. Nothing requiring consent = no prompt at all.
 - An entry is allowed when it is exempt, or its category is true **and** its pair is covered.
+- `allows(category)` without a vendor is true when the category is accepted and no known pair of it is left to cover. `whenAllowed` follows the same rule.
 - A pair not covered: if that category was accepted, or never asked, `needsPrompt` becomes true again (new purpose or vendor). If the category was refused,
   the refusal stands and the visitor is not asked again until expiry.
 - Another tab changing the choice (`storage` event) is applied here.
@@ -85,6 +86,8 @@ the next page or choice; other errors drop it with a console error. The visitor 
    Reads always work normally.
 2. Existing entries: scan at start, on `cookieStore` `change`, on `visibilitychange`, and every 2 s only when `cookieStore` is absent. Catches cookies set by a server
    without HttpOnly, and property writes `localStorage.foo = 1`. A refused entry found this way is deleted.
+   Exception: an unknown storage entry that this page did not write (there at start, saved while the page was hidden, or by another tab) is kept,
+   because deleting a saved game is final and nobody said it was a tracker. `setItem` on it is refused.
 3. Every new name is added to `entries` with category, vendor, source ("declared"|"signature"|"unknown"), kind, blocked, suggestion; `onDiscover` fires once per name. **Values are never kept, logged or reported.**
 4. The module's own storage key is built into the registry as necessary.
 Unknown names produce one `console.warn` naming the fix.

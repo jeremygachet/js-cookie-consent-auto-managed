@@ -45,12 +45,12 @@ describe("before any choice", () => {
   it("cleans refused entries that already exist, including property writes", () => {
     document.cookie = "_ga=1";
     document.cookie = "sess=1";
-    (localStorage as unknown as Record<string, string>).tracker = "1";
+    (localStorage as unknown as Record<string, string>)._hjId = "1";
     quiet();
     make({ registry }).start();
     expect(has("_ga")).toBe(false);
     expect(has("sess")).toBe(true);
-    expect(localStorage.getItem("tracker")).toBeNull();
+    expect(localStorage.getItem("_hjId")).toBeNull();
   });
 });
 
