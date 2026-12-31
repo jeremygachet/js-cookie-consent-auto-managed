@@ -2,7 +2,7 @@
 
 **Open source cookie consent for any JavaScript site.** It detects the cookies and storage entries your pages
 create, classifies them, blocks and deletes the ones the visitor has not accepted, and shows a customisable
-banner designed around GDPR and CNIL rules. MIT licence, TypeScript, no runtime dependency, about 19 kB gzipped.
+banner designed around GDPR and CNIL rules. MIT licence, TypeScript, no runtime dependency, about 20 kB gzipped.
 
 Works with **React, Next.js, Vue, Nuxt, Svelte, Angular, Solid, Stimulus, Rails, plain HTML** and, as Lightning
 web components, **Salesforce Experience Cloud**.
@@ -806,7 +806,7 @@ Yes: no inline style, no `eval`, no HTML injection. The banner lives in a shadow
 
 ### Does it slow the site down?
 
-It adds about 19 kB gzipped, with no network request of its own.
+It adds about 20 kB gzipped, with no network request of its own.
 
 ## En français
 
