@@ -2,6 +2,13 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.0 (unreleased)
+
+- `whenAllowed()` takes the vendor as its third argument, as `allows()` does. Without it, both now wait until every known
+  vendor of the category is accepted: code no longer runs for a vendor that joined after the visitor said yes.
+- Undeclared `localStorage` and `sessionStorage` entries that were already there, such as a saved game, are no longer
+  deleted. New writes to them are still refused, and known trackers are still deleted.
+
 ## 1.2.0 (2026-12-31)
 
 `V1.1` was the same code as `v1.0`.

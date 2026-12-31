@@ -91,8 +91,11 @@ Add what is yours to `registry`. The [scanner](#scan-your-site) can write most o
 
 ### 3. Enforce
 
-Remove `mode: "observe"`. From now on, anything undeclared or refused is blocked **and deleted, including entries of
+Remove `mode: "observe"`. From now on, anything undeclared or refused is blocked **and deleted, including cookies of
 your own application that you forgot to declare**. This is why step 1 comes first.
+
+One exception protects your visitors' data: an undeclared `localStorage` or `sessionStorage` entry that was already
+there, such as a saved game, is kept. New writes to it are refused until you declare it. Known trackers are deleted.
 
 ### 4. Leave the door open
 
@@ -332,7 +335,7 @@ new `change` event.
 1. It is seen, either while it is written (`document.cookie`, `cookieStore.set`, `setItem`) or by a scan of what exists.
 2. It is classified: your declaration, else a built-in vendor signature, else `unclassified`.
 3. It is listed in the preferences panel, and `onDiscover` is called once. Values are never kept, logged or sent.
-4. It is allowed, or blocked and deleted.
+4. It is allowed, or blocked and deleted. An unknown storage entry that was there before the page is kept, but frozen.
 5. If it comes from a new vendor in a category the visitor accepted or never saw, the banner comes back.
 
 A known session, security or load-balancing cookie gets a console hint suggesting `necessary`. It stays refused until
@@ -677,14 +680,22 @@ consent.start();                       // start detecting and blocking
 consent.stop();                        // stop, and restore the browser functions
 consent.state;                         // { status, choices, entries, needsPrompt, open }
 consent.subscribe((state) => {});      // now and on every change; returns unsubscribe
-consent.allows("analytics", "Matomo"); // the vendor is optional
-consent.whenAllowed("analytics", fn);  // once, now or later; returns cancel
+consent.allows("analytics", "Matomo"); // without a vendor: every known vendor of the category
+consent.whenAllowed("analytics", fn, "Matomo"); // once, now or later; returns cancel
 consent.acceptAll();
 consent.refuseAll();                   // also named withdraw()
 consent.save({ analytics: true });
 consent.open();                        // the preferences panel
 consent.close();
 consent.declare([{ name: "map", category: "functional" }]);
+```
+
+**Name the vendor when you load its script.** A visitor who accepted advertising from A has not accepted B, which you
+add a month later. The vendor must be in `registry`, or the visitor is never asked and `fn` never runs.
+
+```js
+consent.whenAllowed("marketing", loadB, "B"); // waits for B, and only for B
+consent.whenAllowed("marketing", loadAll);    // waits until no vendor of the category is left to accept
 ```
 
 | Option | Default | Role |
@@ -728,8 +739,9 @@ and [questions and answers](https://cnil.fr/fr/cookies-et-autres-traceurs/regles
 - **`HttpOnly` cookies and cookies of other domains** are invisible to page scripts. Use the middleware and the scanner.
 - Code that has already run cannot be unloaded: `reloadOnWithdraw: true` reloads the page.
 - `autoBlock` does not cover your initial HTML, elements created with `innerHTML`, `srcset`, CSS, `fetch` or
-  `sendBeacon`. Use `data-consent` markup, or load the tag from `whenAllowed` and declare its vendor.
-- `localStorage.name = value` is not intercepted: the entry is removed by the next scan.
+  `sendBeacon`. Use `data-consent` markup, or load the tag from `whenAllowed` with its vendor, declared in `registry`.
+- `localStorage.name = value` is not intercepted: the entry is removed by the next scan. If its name is unknown and the
+  entry was there before the page, it stays: declare it, as the console asks.
 - On plain HTTP without the Cookie Store API, cookies are checked every two seconds in addition to each write.
 - A cookie set on a path that is not a parent of the current page, or a partitioned one, may resist deletion.
 - Not covered: IndexedDB, Cache API, fingerprinting, cookies set inside iframes, IAB TCF, native apps.
@@ -751,7 +763,8 @@ Store API and web storage, so a refused or unknown cookie is not written at all.
 
 ### Does it delete cookies that were not accepted?
 
-Yes, at start, when consent is withdrawn and while the page is open. `HttpOnly` cookies need the server middleware.
+Yes, at start, when consent is withdrawn and while the page is open. `HttpOnly` cookies need the server middleware. Only
+unknown `localStorage` and `sessionStorage` entries that were already there are kept, so that no data is lost.
 
 ### What happens to a cookie it does not know?
 
